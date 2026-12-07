@@ -229,3 +229,30 @@ test("a head with too many tags is cut off and says so", () => {
 	expect(head.meta["og:title"]).toBeUndefined();
 	expect(parseHead(`<head>${"<meta name=a content=b>".repeat(500)}${late}</head>`).meta["og:title"]).toBe("late");
 });
+
+describe("directory assets", () => {
+	const rpc = async (method: string, params?: object) => {
+		const response = await route(
+			new Request("https://x.example/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }),
+			createApp({ fetcher }),
+		);
+		return ((await response.json()) as any);
+	};
+
+	it("gives every tool a title and says it only reads", async () => {
+		for (const tool of (await rpc("tools/list")).result.tools) {
+			expect(tool.title).toBeTruthy();
+			expect(tool.annotations.title).toBeTruthy();
+			expect(tool.annotations.readOnlyHint).toBe(true);
+		}
+	});
+
+	it("has a 512x512 icon and a privacy page linked from the footer", async () => {
+		const icon = sniffImage(await Bun.file("public/icon-512.png").bytes());
+		expect(icon).toEqual({ type: "png", width: 512, height: 512 });
+		expect(await Bun.file("public/index.html").text()).toMatch(/<footer><a href="\/privacy">/);
+		const privacy = await Bun.file("public/privacy.html").text();
+		// The CSP in _headers allows no inline script or style.
+		expect(privacy).not.toMatch(/<script|<style|style=/);
+	});
+});

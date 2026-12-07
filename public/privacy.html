@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: Link Preview Check</title>
+<meta name="description" content="What Link Preview Check receives, where it sends it, and how long it keeps it.">
+<link rel="canonical" href="https://link-preview.flisk.si/privacy">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shell.css">
+</head>
+<body>
+<main>
+<h1>Privacy</h1>
+<p>This covers the web page, the JSON API and the MCP server at link-preview.flisk.si. There is no account or key, no database, and no AI model in the service. Its code sets no cookies and includes no analytics.</p>
+
+<h2>What you send</h2>
+<p>The address of the page to check, and optionally a request to check it again. The web page and the API put the address in the request URL. The web page also puts it in your browser's address bar, so it can stay in your browser history. An MCP client sends it in the request body.</p>
+<p>Do not check addresses that contain passwords, access tokens or other secrets.</p>
+
+<h2>Where it goes</h2>
+<ul>
+<li><strong>The site you name.</strong> The service requests the page, then the start of its preview image, from the hosts that serve them, including any hosts they redirect to. Those hosts see the requested address and a request that identifies itself as <code>LinkPreviewCheck</code>. The service's code does not forward your IP address or cookies to them. Cloudflare adds its own headers; for hosts on flisk.si itself, these can include your IP address.</li>
+<li><strong>DNS.</strong> Host names are looked up with Cloudflare's resolver (1.1.1.1), to refuse private addresses and to connect.</li>
+<li><strong>Cloudflare.</strong> The service runs on Cloudflare, which handles every request to it.</li>
+<li><strong>Your assistant.</strong> If you use the MCP server, the result goes back to the app that asked, which handles it under its own terms.</li>
+<li><strong>Your browser.</strong> The web page loads the checked page's preview image only when you click the button for it. Your browser then connects to the image's host, which sees your IP address. No referrer is sent.</li>
+</ul>
+
+<h2>What is cached</h2>
+<p>The report for an address (the address, where it redirected, and the titles, descriptions, tags and image details read from the page) is cached for 10 minutes in Cloudflare's cache and in the memory of the running service. It is stored by address, not by person, so anyone who checks the same address in that time can get the same report. Asking for a fresh check skips the cached report and replaces it. After 10 minutes a report is no longer returned, though a copy can remain in memory until it is removed or the running instance is shut down.</p>
+
+<h2>Rate limiting and your IP address</h2>
+<p>To limit abuse, checks that are not answered from the cache are counted per IP address (for IPv6, per /64 network) over one-hour windows. The address comes from Cloudflare. The count is held only in the memory of the running service, not written to a database or the cache. An old entry can remain there until it is replaced, cleared out, or the instance is shut down. Anthropic's shared outbound addresses get a higher limit.</p>
+
+<h2>Logs</h2>
+<p>The service's code writes a log line only when it hits an unexpected error: the error itself, which can include details of the request such as the address being checked. Cloudflare may record that line and its own details about requests, such as IP address and request URL, and keeps them under its own terms and settings.</p>
+
+<h2>Contact</h2>
+<p>Link Preview Check is a Flisk tool. Contact: <a href="https://flisk.si/">flisk.si</a>.</p>
+</main>
+<footer><a href="/">Link Preview Check</a></footer>
+</body>
+</html>

@@ -17,7 +17,7 @@ Live at https://link-preview.flisk.si.
 Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.flisk.si/mcp`
 
 - Claude Code: `claude mcp add --transport http link-preview https://link-preview.flisk.si/mcp`
-- Claude Code plugin (tool and a short skill; needs access to this private repository): `claude plugin marketplace add flisk-sh/link-preview`, then `claude plugin install link-preview@flisk-link-preview`.
+- Claude Code plugin (tool and a short skill): `claude plugin marketplace add flisk-sh/link-preview`, then `claude plugin install link-preview@flisk-link-preview`.
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
@@ -68,7 +68,8 @@ and `unknown`, not a pass or a fail.
 
 The web page does not load the checked site's image until you click, so checking a link does not send your browser to
 that site. The Content-Security-Policy allows `https:` images only for that click; the image is loaded with no
-referrer. Nothing is stored apart from the short cache.
+referrer. Cached reports, rate limit counts and logs are described in full at
+https://link-preview.flisk.si/privacy (`public/privacy.html`; change it when the code changes what it keeps or sends).
 
 ## Develop
 
