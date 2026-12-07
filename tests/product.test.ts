@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, describe, expect, it, spyOn, test } from "bun:test";
 import { route } from "../src/core/http";
 import { safeFetch } from "../src/core/net";
 import { createApp } from "../src/product/app";
@@ -6,6 +6,7 @@ import { checkLinkPreview } from "../src/product/check";
 import { headEnd, parseHead } from "../src/product/head";
 import { sniffImage } from "../src/product/image";
 import { reportText } from "../src/product/report";
+import { score } from "../src/product/score";
 
 const resolve = (async () => [{ address: "93.184.216.34", family: 4 }]) as never;
 const fetcher = (url: string, options = {}) => safeFetch(url, { ...options, resolve, pin: false });
@@ -170,5 +171,53 @@ describe("the app", () => {
 
 	it("refuses a bad address", async () => {
 		expect((await route(new Request("https://x.example/api/check?url=localhost"), app)).status).toBe(400);
+	});
+});
+
+describe("review findings", () => {
+	const facts = (extra: object) => ({
+		url: "https://a.example.com/",
+		finalUrl: "https://a.example.com/",
+		status: 200,
+		head: { meta: { "og:title": "T", "og:image": "https://a.example.com/i.png" } as Record<string, string> },
+		...extra,
+	});
+
+	test("a blocked checker is unknown, not broken or scored", () => {
+		const report = score(facts({ status: 403, error: "the page answered HTTP 403", head: { meta: {} } }));
+		expect(report.scored).toBe(false);
+		expect(report.platforms.every((p) => p.status === "unknown")).toBe(true);
+		expect(reportText(report)).toContain("not available");
+		expect(score(facts({ status: 404, error: "the page answered HTTP 404" })).platforms[0].status).toBe("broken");
+	});
+
+	test("an unstated image size keeps the image and is not a pass", () => {
+		const report = score(
+			facts({ head: { meta: { "og:title": "T", "og:description": "D", "twitter:card": "summary_large_image" } }, image: { declared: "https://a.example.com/i.png", url: "https://a.example.com/i.png", fromOg: true, type: "png", width: 1200, height: 630 } }),
+		);
+		expect(report.platforms.find((p) => p.platform === "WhatsApp")?.status).toBe("unknown");
+		expect(report.tags.join()).not.toContain("og.png");
+	});
+
+	test("a cut-off head suggests no tags", () => {
+		const report = score(facts({ note: "cut", head: { meta: {} } }));
+		expect(report.tags).toEqual([]);
+		expect(report.platforms[0].status).toBe("unknown");
+	});
+
+	test("accented entities are decoded", () => {
+		expect(parseHead("<title>Caf&eacute; &Eacute;t&eacute; &frac12;</title>").title).toBe("Café Été ½");
+	});
+
+	test("the charset a page names in <meta> is used", async () => {
+		const body = new Uint8Array([...new TextEncoder().encode('<meta charset="windows-1251"><title>'), 0xcf, 0xf0]);
+		const real = globalThis.fetch;
+		globalThis.fetch = (async () => new Response(body, { headers: { "content-type": "text/html" } })) as unknown as typeof fetch;
+		try {
+			const page = await safeFetch("https://93.184.216.34/");
+			expect(page.body).toContain("Пр");
+		} finally {
+			globalThis.fetch = real;
+		}
 	});
 });

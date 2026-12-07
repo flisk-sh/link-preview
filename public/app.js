@@ -9,11 +9,11 @@ const el = (tag, text, className) => {
 
 // The preview image is not loaded by itself: that would send the visitor's browser to whatever site was typed.
 // A click loads it, over https only, with no referrer.
-function picture(image) {
+function picture(image, unread) {
 	const box = $("picture");
 	box.className = "";
 	box.replaceChildren();
-	if (!image) return box.append(el("span", "No image"));
+	if (!image) return box.append(el("span", unread ? "Not checked" : "No image"));
 	const facts = [
 		image.type?.toUpperCase(),
 		image.width && `${image.width}x${image.height}`,
@@ -40,21 +40,21 @@ function picture(image) {
 
 function show(report) {
 	const { preview } = report;
-	$("score").textContent = `Score: ${report.score} / 100`;
+	$("score").textContent = report.scored ? `Score: ${report.score} / 100` : "Not scored";
 	$("status").textContent = report.note ?? report.error ?? "";
-	picture(preview.image);
+	picture(preview.image, !report.scored || report.note);
 	$("host").textContent = new URL(report.finalUrl).host;
-	$("title").textContent = preview.title ?? "(no title)";
+	$("title").textContent = preview.title ?? (report.scored ? "(no title)" : "(not read)");
 	$("description").textContent = preview.description ?? "";
 	$("platforms").replaceChildren(
 		...report.platforms.map((p) => {
 			const item = el("li");
-			const label = { ok: "OK", warn: "Could be better", broken: "Broken" }[p.status];
+			const label = { ok: "OK", warn: "Could be better", broken: "Broken", unknown: "Not checked" }[p.status];
 			item.append(el("strong", `${p.platform}: `), el("span", label, p.status), ` ${p.problems.join(" ")}`);
 			return item;
 		}),
 	);
-	const failed = report.checks.filter((c) => c.points < c.max);
+	const failed = report.scored ? report.checks.filter((c) => c.points < c.max) : [];
 	$("fixes-heading").hidden = !failed.length;
 	$("fixes").replaceChildren(...failed.map((c) => el("li", `${c.problem} ${c.fix} (+${c.max - c.points})`)));
 	$("paste").hidden = !report.tags.length;

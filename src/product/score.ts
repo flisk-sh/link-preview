@@ -49,7 +49,8 @@ export type Platform = (typeof PLATFORMS)[number];
 
 export interface PlatformResult {
 	platform: Platform;
-	status: "ok" | "warn" | "broken";
+	/** "unknown": nothing wrong was seen, but something could not be checked. */
+	status: "ok" | "warn" | "broken" | "unknown";
 	problems: string[];
 }
 
@@ -60,6 +61,8 @@ export interface Report {
 	error?: string;
 	note?: string;
 	score: number;
+	/** False when the checker was kept from reading the page: the score then says nothing about it. */
+	scored: boolean;
 	preview: {
 		title?: string;
 		description?: string;
@@ -90,6 +93,11 @@ export function escapeAttribute(value: string): string {
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;")
 		.replace(/`/g, "&#96;");
+}
+
+/** True when a failure may be about this checker only (blocked, rate limited, slow), not about the link. */
+function unseen(error: string | undefined): boolean {
+	return /HTTP (401|403|429|999|5\d\d)$|^no (complete )?answer|^could not connect/.test(error ?? "");
 }
 
 function check(
@@ -159,7 +167,7 @@ function checks(facts: Facts): Check[] {
 	if (!loads)
 		return [
 			...out,
-			check("image-loads", 38, 0, `The image could not be read: ${image.error ?? "unknown format"}.`,
+			check("image-loads", 38, 0, `The image could not be ${unseen(image.error) ? "verified by this checker" : "read"}: ${image.error ?? "unknown format"}.`,
 				"Make the og:image address return a 1200x630 PNG or JPEG under 600 KB, with HTTP 200, to any client without a login or cookie."),
 			...rest,
 		];
@@ -178,13 +186,13 @@ function checks(facts: Facts): Check[] {
 			10,
 			width >= 1200 && height >= 600 && ratio >= 1.7 && ratio <= 2.1
 				? 10
-				: width >= 600 && height >= 315
+				: !width || (width >= 600 && height >= 315)
 					? 5
 					: 0,
 			width
 				? `The image is ${width}x${height}; large cards want about 1200x630 (1.91:1).`
-				: "The image dimensions are unknown.",
-			"Make the image 1200x630 pixels.",
+				: "The image dimensions could not be read from its first 256 KB.",
+			width ? "Make the image 1200x630 pixels." : "Check that it is 1200x630; large metadata at the start of the file should be removed.",
 		),
 	);
 
@@ -209,14 +217,21 @@ function platforms(facts: Facts): PlatformResult[] {
 	return PLATFORMS.map((platform) => {
 		const broken: string[] = [];
 		const warn: string[] = [];
+		const unknown: string[] = [];
 		const is = (...names: Platform[]) => names.includes(platform);
-		if (facts.error) broken.push(`No preview: ${facts.error}.`);
+		if (unseen(facts.error))
+			unknown.push(`Not checked: ${facts.error} to this checker. ${platform} may be treated differently.`);
+		else if (facts.error) broken.push(`No preview: ${facts.error}.`);
 		else {
-			if (!hasTitle) broken.push("No title to show.");
-			if (!hasText) warn.push("No description.");
-			if (!image) broken.push("No image: the link shows as text only.");
+			// With the head cut off, what was not found may only be further down.
+			const absent = facts.note ? unknown : undefined;
+			if (!hasTitle) (absent ?? broken).push("No title found.");
+			if (!hasText) (absent ?? warn).push("No description found.");
+			if (!image) (absent ?? broken).push("No image found: the link would show as text only.");
 			else if (!image.fromOg && !is("X"))
 				broken.push("Only twitter:image is set; add og:image.");
+			else if (unseen(image.error))
+				unknown.push(`The image could not be checked: ${image.error}.`);
 			else if (image.error || !image.type)
 				broken.push(`The image does not load: ${image.error ?? "unknown format"}.`);
 			else {
@@ -239,6 +254,9 @@ function platforms(facts: Facts): PlatformResult[] {
 					if (is("WhatsApp") && width / height > 4)
 						warn.push("The image is wider than 4:1.");
 				}
+				if (!width || !height) unknown.push("The image dimensions could not be read.");
+				if (bytes === undefined && is("WhatsApp"))
+					unknown.push("The image size is not stated by its server; WhatsApp wants under 600 KB.");
 				if (bytes) {
 					if (is("WhatsApp") && bytes > 600 * KB)
 						broken.push(`The image is ${size(bytes)}; WhatsApp wants under 600 KB.`);
@@ -257,8 +275,8 @@ function platforms(facts: Facts): PlatformResult[] {
 		}
 		return {
 			platform,
-			status: broken.length ? "broken" : warn.length ? "warn" : "ok",
-			problems: [...broken, ...warn],
+			status: broken.length ? "broken" : warn.length ? "warn" : unknown.length ? "unknown" : "ok",
+			problems: [...broken, ...warn, ...unknown],
 		};
 	});
 }
@@ -279,9 +297,13 @@ function tags(facts: Facts, failed: Set<string>): string[] {
 	if (failed.has("og:url")) add("og:url", url);
 	if (failed.has("og:site_name")) add("og:site_name", new URL(finalUrl).hostname.replace(/^www\./, ""));
 
+	// Only what was seen to be wrong is replaced: an unreadable or unstated property is not a reason for a new file.
 	const replace =
 		!image ||
-		["image-loads", "image-format", "image-dimensions", "image-size"].some((id) => failed.has(id));
+		(failed.has("image-loads") && !unseen(image.error)) ||
+		failed.has("image-format") ||
+		(failed.has("image-dimensions") && Boolean(image.width)) ||
+		(failed.has("image-size") && image.bytes !== undefined);
 	if (replace || failed.has("og:image") || failed.has("image-address")) {
 		// A new file when the current one is unsuitable, else the current one by its full https address.
 		const src =
@@ -326,6 +348,7 @@ export function score(facts: Facts): Report {
 		status,
 		error,
 		note: facts.note,
+		scored: !unseen(error),
 		score: list.reduce((sum, c) => sum + c.points, 0),
 		preview: {
 			title: (meta["og:title"] ?? meta["twitter:title"] ?? head.title)?.slice(0, 300),
@@ -340,6 +363,7 @@ export function score(facts: Facts): Report {
 		},
 		checks: list,
 		platforms: platforms(facts),
-		tags: error ? [] : tags(safe, failed),
+		// No tags after a cut-off head: they could duplicate ones that are there.
+		tags: error || facts.note ? [] : tags(safe, failed),
 	};
 }

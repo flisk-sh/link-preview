@@ -7,7 +7,12 @@ export function reportText(report: Report): string {
 	const image = preview.image;
 	const field = (name: string, value?: string) =>
 		`${name}: ${value ? JSON.stringify(clean(value)) : "(missing)"}`;
-	const out = [`Link preview score: ${report.score}/100`, ""];
+	const out = [
+		report.scored
+			? `Link preview score: ${report.score}/100`
+			: `Link preview score: not available. This checker could not read the page (${report.error}), so nothing is known about its tags.`,
+		"",
+	];
 
 	if (report.note) out.push(report.note, "");
 
@@ -31,7 +36,7 @@ export function reportText(report: Report): string {
 		out.push(`- ${p.platform}: ${p.status}${p.problems.length ? `. ${p.problems.join(" ")}` : ""}`);
 
 	const failed = report.checks.filter((c) => c.points < c.max);
-	if (failed.length) {
+	if (failed.length && report.scored) {
 		out.push("", "Fixes, most points first:");
 		for (const c of failed.sort((a, b) => b.max - b.points - (a.max - a.points)))
 			out.push(`- [+${c.max - c.points}] ${c.problem} ${c.fix}`);

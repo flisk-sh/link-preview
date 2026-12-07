@@ -312,9 +312,14 @@ async function readLimited(
 	return { bytes: joined(), truncated };
 }
 
-/** Text in the charset the server names, or UTF-8 when it names none or one the runtime does not know. */
+/** Text in the charset the server or else the page's <meta> names; UTF-8 when neither does or it is unknown. */
 function decode(bytes: Uint8Array, contentType = ""): string {
-	const charset = /charset=["']?([\w-]+)/i.exec(contentType)?.[1];
+	const named = /charset=["']?([\w-]+)/i;
+	const charset =
+		named.exec(contentType)?.[1] ??
+		/<meta\s[^<>]{0,200}?charset\s*=\s*["']?([\w-]+)/i.exec(
+			new TextDecoder("latin1" as "utf-8").decode(bytes.subarray(0, 4096)),
+		)?.[1];
 	try {
 		return new TextDecoder((charset ?? "utf-8") as "utf-8").decode(bytes);
 	} catch {

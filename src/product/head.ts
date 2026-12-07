@@ -29,11 +29,25 @@ const ENTITIES: Record<string, string> = {
 	hellip: "\u2026",
 	rsquo: "\u2019",
 	middot: "\u00b7",
+	lsquo: "\u2018",
+	ldquo: "\u201c",
+	rdquo: "\u201d",
+	bull: "\u2022",
+	trade: "\u2122",
+	euro: "\u20ac",
 };
 
+// The names of U+00A1 to U+00FF in order, so accented titles are not copied into tags as "&eacute;". Case matters.
+const LATIN1 = new Map(
+	"iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
+		.split(" ")
+		.map((name, i) => [name, String.fromCharCode(161 + i)]),
+);
+
 export function unescapeHtml(text: string): string {
-	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
-		if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? all;
+	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (all, name: string) => {
+		if (name[0] !== "#")
+			return LATIN1.get(name) ?? ENTITIES[name.toLowerCase()] ?? all;
 		const code =
 			name[1] === "x" || name[1] === "X"
 				? Number.parseInt(name.slice(2), 16)
@@ -59,7 +73,8 @@ export function parseHead(html: string): Head {
 		}
 		const tag = m[2]?.toLowerCase();
 		if (!tag) continue;
-		const a = attributes(m[3]);
+		// Capped: a megabyte of attributes in one tag would cost more CPU than a Worker has.
+		const a = attributes(m[3].slice(0, 16_000));
 		if (tag === "meta") {
 			const key = (a.property || a.name)?.toLowerCase();
 			if (!key || !a.content) continue;

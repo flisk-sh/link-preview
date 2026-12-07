@@ -40,6 +40,10 @@ JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
 Some checks give part of the points (for example `<title>` without `og:title`). With no image, or one that does
 not load, the image checks that depend on it are listed as one miss worth their sum. A page that cannot be read scores 0.
 
+When the checker itself is kept out (HTTP 401, 403, 429 or 5xx, or no answer), the result says "not scored"
+(`scored: false`) and the apps show `unknown`. Unread image dimensions or an unstated image size give half the points
+and `unknown`, not a pass or a fail.
+
 ## Limits
 
 - Page: at most 1 MB, stops where the body begins, 6 s, 4 redirects.
