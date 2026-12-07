@@ -10,6 +10,8 @@ export interface Head {
 	base?: string;
 	/** Characters before the first og: tag; some crawlers stop reading early. */
 	ogAt?: number;
+	/** Set when a limit below ended the reading before the head did. */
+	capped?: boolean;
 }
 
 const TOKEN =
@@ -63,8 +65,14 @@ function attributes(text: string): Record<string, string> {
 	return out;
 }
 
+// Real heads stay far below these. Without them a megabyte of tiny tags costs several times the CPU a Worker has.
+const MAX_TAGS = 1500;
+const MAX_ATTRIBUTE_CHARS = 200_000;
+
 export function parseHead(html: string): Head {
 	const head: Head = { meta: Object.create(null) };
+	let tags = 0;
+	let chars = 0;
 	for (const m of html.matchAll(TOKEN)) {
 		if (m[5]) break;
 		if (m[4] !== undefined) {
@@ -74,6 +82,11 @@ export function parseHead(html: string): Head {
 		const tag = m[2]?.toLowerCase();
 		if (!tag) continue;
 		// Capped: a megabyte of attributes in one tag would cost more CPU than a Worker has.
+		chars += Math.min(m[3].length, 16_000);
+		if (++tags > MAX_TAGS || chars > MAX_ATTRIBUTE_CHARS) {
+			head.capped = true;
+			break;
+		}
 		const a = attributes(m[3].slice(0, 16_000));
 		if (tag === "meta") {
 			const key = (a.property || a.name)?.toLowerCase();
@@ -92,7 +105,8 @@ export function parseHead(html: string): Head {
 	return head;
 }
 
-const END = /<\/head\s*>\s*(?:<!--[\s\S]{0,500}?-->\s*)*<body[\s>]/i;
+// A comment stops at the next </head, and their number is bounded: otherwise repeated openings are rescanned each time.
+const END = /<\/head\s*>\s*(?:<!--(?:(?!-->|<\/head)[\s\S]){0,500}-->\s*){0,5}<body[\s>]/i;
 
 /** A `until` for the page fetch: true once the head has closed and the body begins. */
 export function headEnd(): (chunk: Uint8Array) => boolean {

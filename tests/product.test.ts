@@ -221,3 +221,11 @@ describe("review findings", () => {
 		}
 	});
 });
+
+test("a head with too many tags is cut off and says so", () => {
+	const late = '<meta property="og:title" content="late">';
+	const head = parseHead(`<head>${"<meta name=a content=b>".repeat(2000)}${late}</head>`);
+	expect(head.capped).toBe(true);
+	expect(head.meta["og:title"]).toBeUndefined();
+	expect(parseHead(`<head>${"<meta name=a content=b>".repeat(500)}${late}</head>`).meta["og:title"]).toBe("late");
+});

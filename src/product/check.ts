@@ -76,7 +76,9 @@ export async function checkLinkPreview(
 	else {
 		facts.head = parseHead(page.body);
 		// Cut before the head ended: tags further down were never seen, so say that rather than "missing".
-		if (page.truncated && !/<\/head\s*>/i.test(page.body))
+		if (facts.head.capped)
+			facts.note = "The head has more tags than this checker reads; tags after the limit count as missing.";
+		else if (page.truncated && !/<\/head\s*>/i.test(page.body))
 			facts.note = `Only the first ${PAGE_MAX_BYTES / 1024} KB were read and the head had not ended; tags after that count as missing.`;
 	}
 
