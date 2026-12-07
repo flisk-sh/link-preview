@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link Preview Check: why does my shared link look broken?</title>
+<meta name="description" content="Check how a link previews on Slack, X, LinkedIn, Facebook, WhatsApp, Discord and iMessage, and get the meta tags to fix it.">
+<link rel="canonical" href="https://link-preview.flisk.si/">
+<meta property="og:title" content="Link Preview Check">
+<meta property="og:description" content="Why does my shared link look broken? Get the problems per app and the meta tags to paste.">
+<meta property="og:url" content="https://link-preview.flisk.si/">
+<meta property="og:site_name" content="Link Preview Check">
+<meta property="og:image" content="https://link-preview.flisk.si/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A link preview card">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/product.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+<h1>Link Preview Check</h1>
+<p>Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Discord or iMessage? Paste its address.</p>
+<form id="form" action="/" method="get">
+<label for="url">Page address</label>
+<div class="row">
+<input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="https://example.com/blog/post" required maxlength="2000">
+<button type="submit">Check</button>
+</div>
+</form>
+<noscript><p>This form needs JavaScript. The JSON API works without it: <code>/api/check?url=example.com</code></p></noscript>
+<p id="status" role="status"></p>
+<div id="result" hidden>
+<h2 id="score" tabindex="-1"></h2>
+<figure id="card">
+<div id="picture"></div>
+<figcaption><span id="host"></span><strong id="title"></strong><span id="description"></span></figcaption>
+</figure>
+<p class="note">An approximation of a card. Each app draws its own.</p>
+<h2>By platform</h2>
+<ul id="platforms"></ul>
+<h2 id="fixes-heading">Fixes</h2>
+<ul id="fixes"></ul>
+<div id="paste">
+<h2>Tags to paste into &lt;head&gt;</h2>
+<pre tabindex="0"><code id="tags"></code></pre>
+<button type="button" id="copy">Copy</button>
+</div>
+</div>
+<h2>Use it from your assistant</h2>
+<p>Add this remote MCP server, no account or key:</p>
+<pre tabindex="0"><code>https://link-preview.flisk.si/mcp</code></pre>
+<p>Then ask: "Why does the link to example.com/pricing have no image in Slack?"</p>
+<h2>What it cannot tell</h2>
+<p>It reads the HTML a server sends, without JavaScript, as its own crawler. It cannot see what an app has cached, what a site serves only to that app, or how the card is finally drawn.</p>
+</main>
+<footer><a href="https://github.com/flisk-sh/link-preview">Source (MIT)</a></footer>
+</body>
+</html>

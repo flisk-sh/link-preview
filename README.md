@@ -1,0 +1,86 @@
+# Link Preview Check
+
+Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Discord or iMessage? One tool,
+`check_link_preview(url)`, reads the page's `<head>` and the first bytes of its `og:image`, and answers with the
+preview fields, a 0-100 score, the problems per app and the meta tags to paste. No account, key, database or AI model.
+
+The intended host is `link-preview.flisk.si`. It is not deployed yet.
+
+## What to ask
+
+- "Why does the link to example.com/pricing have no image in Slack?"
+- "Check the link preview of https://github.com before I post it on LinkedIn."
+- "I changed the Open Graph tags. Check again." (the tool takes `fresh: true`)
+
+## Connect
+
+Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.flisk.si/mcp`
+
+- Claude Code: `claude mcp add --transport http link-preview https://link-preview.flisk.si/mcp`
+- claude.ai: Settings, Connectors, Add custom connector, paste the address.
+
+JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
+
+## Score
+
+| Check | Points |
+|---|---|
+| `og:image` is set | 20 |
+| The image loads and is a known format | 15 |
+| `og:title` | 12 |
+| Image is about 1200x630 | 10 |
+| `og:description` | 8 |
+| Image address is absolute https | 8 |
+| `twitter:card` is `summary_large_image` | 8 |
+| Image is PNG, JPEG, GIF or WebP | 7 |
+| Image is under 600 KB | 6 |
+| `og:url` | 3 |
+| `og:site_name` | 3 |
+
+Some checks give part of the points (for example `<title>` without `og:title`). With no image, or one that does
+not load, the image checks that depend on it are listed as one miss worth their sum. A page that cannot be read scores 0.
+
+## Limits
+
+- Page: at most 1 MB, stops where the body begins, 6 s, 4 redirects.
+- Image: at most 256 KB, 5 s, 4 redirects. A JPEG with more metadata than that has unknown dimensions.
+- Public hosts on ports 80 and 443 only.
+- 60 uncached checks per client per hour (600 for Anthropic's shared outbound addresses), 8 at once. Counted in the
+  memory of one Worker isolate, so it slows abuse down and is not a hard quota.
+- Results are cached for 10 minutes. The Cache API keeps nothing on `workers.dev`; it needs the custom domain.
+- Cloudflare free plan: 100,000 requests a day shared by the account, 10 ms CPU per request.
+
+## What it cannot tell
+
+- What an app actually shows: apps cache old previews and change their rules. The size and dimension limits used here
+  are published or commonly observed figures, not a guarantee.
+- What a site serves to a particular app: the check identifies itself as `LinkPreviewCheck` and does not imitate
+  Slackbot or others. A site may block it and let them in, or the reverse.
+- Tags added by JavaScript, tags placed in `<body>`, pages behind a login.
+- Whether the picture looks good, or the whole image file is intact: only its first bytes are read.
+
+## Privacy
+
+The web page does not load the checked site's image until you click, so checking a link does not send your browser to
+that site. The Content-Security-Policy allows `https:` images only for that click; the image is loaded with no
+referrer. Nothing is stored apart from the short cache.
+
+## Develop
+
+```sh
+bun install
+bun test
+bun run typecheck
+bun run dev      # http://localhost:8791 (needs Node: wrangler dev cannot forward requests under Bun)
+bun run build    # wrangler deploy --dry-run
+```
+
+## Layout (also the template for sibling tools)
+
+- `src/core/`: reusable, knows nothing about link previews. `mcp.ts` (protocol), `http.ts` (routes, headers),
+  `net.ts` (SSRF-safe fetch with size and time limits), `guard.ts` and `checker.ts` (rate limit, cache), `text.ts`
+  (third-party text in results).
+- `src/product/`: the tool.
+- `public/`: static page. `shell.css` and `_headers` are reusable.
+
+MIT licence.
