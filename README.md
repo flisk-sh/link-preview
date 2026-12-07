@@ -4,7 +4,7 @@ Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Di
 `check_link_preview(url)`, reads the page's `<head>` and the first bytes of its `og:image`, and answers with the
 preview fields, a 0-100 score, the problems per app and the meta tags to paste. No account, key, database or AI model.
 
-The intended host is `link-preview.flisk.si`. It is not deployed yet.
+Live at https://link-preview.flisk.si.
 
 ## What to ask
 
@@ -17,6 +17,7 @@ The intended host is `link-preview.flisk.si`. It is not deployed yet.
 Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.flisk.si/mcp`
 
 - Claude Code: `claude mcp add --transport http link-preview https://link-preview.flisk.si/mcp`
+- Claude Code plugin (tool and a short skill; needs access to this private repository): `claude plugin marketplace add flisk-sh/link-preview`, then `claude plugin install link-preview@flisk-link-preview`.
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
