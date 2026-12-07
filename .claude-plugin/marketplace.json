@@ -1,0 +1,15 @@
+{
+  "name": "flisk-link-preview",
+  "description": "Flisk's Link Preview Check plugin. Why does a shared link look broken in Slack, X, LinkedIn, WhatsApp and more? A score out of 100 and the meta tags to paste. Free, no account.",
+  "owner": {
+    "name": "Flisk",
+    "url": "https://flisk.sh"
+  },
+  "plugins": [
+    {
+      "name": "link-preview",
+      "source": "./plugins/link-preview",
+      "description": "Why does a shared link look broken in Slack, X, LinkedIn, WhatsApp and more? A score out of 100 and the meta tags to paste. Free, no account."
+    }
+  ]
+}
