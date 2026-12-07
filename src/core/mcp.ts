@@ -1,6 +1,5 @@
 // A read-only MCP server over Streamable HTTP. Stateless and answered with plain JSON (no event stream), which the
-// transport allows, so there is no session to keep. The product passes its name, instructions, tools
-// and prompts.
+// transport allows, so there is no session to keep. The product passes its name, instructions and tools.
 
 /**
  * The stateless revision: no initialize handshake, every request names its version, and list results say how long
@@ -33,23 +32,11 @@ export interface Tool {
 	run(args: Record<string, unknown>): Promise<string | { error: string }>;
 }
 
-export interface Prompt {
-	definition: {
-		name: string;
-		title: string;
-		description: string;
-		arguments: { name: string; description: string; required: boolean }[];
-	};
-	/** The user message to send, or undefined when the arguments will not do. */
-	get(args: Record<string, unknown>): string | undefined;
-}
-
 export interface McpServer {
 	info: { name: string; title: string; version: string };
 	/** Models pick tools from this text, so lead with the question a person asks. */
 	instructions: string;
 	tools: Tool[];
-	prompts?: Prompt[];
 }
 
 interface JsonRpcRequest {
@@ -162,7 +149,6 @@ async function handleOne(
 		return rpcError(message?.id, -32600, "Invalid request");
 	const { id, method, params } = message;
 	if (id === undefined) return undefined;
-	const capabilities = { tools: {}, ...(server.prompts && { prompts: {} }) };
 	// 2026-07-28 wants `resultType` on every result and asks for the server's name beside it. Older clients get the
 	// result without them.
 	const ok = (result: object) => ({
@@ -184,7 +170,7 @@ async function handleOne(
 				protocolVersion: LEGACY_VERSIONS.includes(asked)
 					? asked
 					: LEGACY_VERSIONS[0],
-				capabilities,
+				capabilities: { tools: {} },
 				serverInfo: server.info,
 				instructions: server.instructions,
 			});
@@ -197,7 +183,7 @@ async function handleOne(
 				result: {
 					resultType: "complete",
 					supportedVersions: PROTOCOL_VERSIONS,
-					capabilities,
+					capabilities: { tools: {} },
 					instructions: server.instructions,
 					_meta: { [META_SERVER_INFO]: server.info },
 					...CACHE_HINT,
@@ -208,24 +194,6 @@ async function handleOne(
 		case "tools/list": {
 			const tools = server.tools.map((t) => t.definition);
 			return ok(modern ? { tools, ...CACHE_HINT } : { tools });
-		}
-		case "prompts/list": {
-			const prompts = (server.prompts ?? []).map((p) => p.definition);
-			return ok(modern ? { prompts, ...CACHE_HINT } : { prompts });
-		}
-		case "prompts/get": {
-			const prompt = server.prompts?.find((p) => p.definition.name === params?.name);
-			if (!prompt)
-				return rpcError(id, -32602, `Unknown prompt: ${String(params?.name)}`);
-			const text = prompt.get(
-				(params?.arguments as Record<string, unknown>) ?? {},
-			);
-			return text === undefined
-				? rpcError(id, -32602, `Missing or invalid argument for ${prompt.definition.name}`)
-				: ok({
-						description: prompt.definition.description,
-						messages: [{ role: "user", content: { type: "text", text } }],
-					});
 		}
 		case "tools/call": {
 			const tool = server.tools.find((t) => t.definition.name === params?.name);

@@ -17,10 +17,8 @@ Live at https://link-preview.flisk.si.
 Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.flisk.si/mcp`
 
 - Claude Code: `claude mcp add --transport http link-preview https://link-preview.flisk.si/mcp`
-- Claude Code plugin (tool and a short skill; needs access to this private repository): `claude plugin marketplace add flisk-sh/link-preview`, then `claude plugin install link-preview@flisk-link-preview`.
+- Claude Code plugin (tool and a short skill): `claude plugin marketplace add flisk-sh/link-preview`, then `claude plugin install link-preview@flisk-link-preview`.
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
-
-The server also offers one prompt, `check_my_link_preview(url)`.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
 
