@@ -116,6 +116,8 @@ export async function handleMcp(
 	body: unknown,
 	server: McpServer,
 	modern = false,
+	/** Told the name of each known tool that is called. It must not throw or be waited for. */
+	onCall?: (tool: string) => void,
 ): Promise<unknown> {
 	if (Array.isArray(body)) {
 		if (body.length === 0 || body.length > MAX_BATCH)
@@ -127,19 +129,20 @@ export async function handleMcp(
 					const message = m as JsonRpcRequest;
 					return message?.method === "tools/call" && calls++ > 0
 						? rpcError(message.id, -32600, "Send one tools/call per request")
-						: handleOne(message, server, false);
+						: handleOne(message, server, false, onCall);
 				}),
 			)
 		).filter((a) => a !== undefined);
 		return answers.length ? answers : undefined;
 	}
-	return handleOne(body as JsonRpcRequest, server, modern);
+	return handleOne(body as JsonRpcRequest, server, modern, onCall);
 }
 
 async function handleOne(
 	message: JsonRpcRequest,
 	server: McpServer,
 	modern: boolean,
+	onCall?: (tool: string) => void,
 ): Promise<unknown> {
 	if (
 		!message ||
@@ -199,6 +202,7 @@ async function handleOne(
 			const tool = server.tools.find((t) => t.definition.name === params?.name);
 			if (!tool)
 				return rpcError(id, -32602, `Unknown tool: ${String(params?.name)}`);
+			onCall?.(tool.definition.name);
 			const out = await tool.run(
 				(params?.arguments as Record<string, unknown>) ?? {},
 			);

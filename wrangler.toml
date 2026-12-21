@@ -1,4 +1,4 @@
-# Cloudflare Workers, free plan. No bindings, no secrets.
+# Cloudflare Workers, free plan. No secrets.
 name = "link-preview"
 main = "src/worker.ts"
 compatibility_date = "2026-10-01"
@@ -13,3 +13,12 @@ routes = [{ pattern = "link-preview.flisk.si", custom_domain = true }]
 # The page, styles, script and icons: served without running the Worker, so they cost none of the daily requests.
 [assets]
 directory = "./public"
+
+# The count of MCP tool calls (src/core/counter.ts), numbers only. Deploy creates the object.
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "CallCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CallCounter"]

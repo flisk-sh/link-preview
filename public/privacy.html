@@ -12,7 +12,7 @@
 <body>
 <main>
 <h1>Privacy</h1>
-<p>This covers the web page, the JSON API and the MCP server at link-preview.flisk.si. There is no account or key, no database, and no AI model in the service. Its code sets no cookies and includes no analytics.</p>
+<p>This covers the web page, the JSON API and the MCP server at link-preview.flisk.si. There is no account or key and no AI model in the service. Its code sets no cookies and includes no analytics script. The one thing it keeps for good is a count of MCP tool calls, described below.</p>
 
 <h2>What you send</h2>
 <p>The address of the page to check, and optionally a request to check it again. The web page and the API put the address in the request URL. The web page also puts it in your browser's address bar, so it can stay in your browser history. An MCP client sends it in the request body.</p>
@@ -29,6 +29,9 @@
 
 <h2>What is cached</h2>
 <p>The report for an address (the address, where it redirected, and the titles, descriptions, tags and image details read from the page) is cached for 10 minutes in Cloudflare's cache and in the memory of the running service. It is stored by address, not by person, so anyone who checks the same address in that time can get the same report. Asking for a fresh check skips the cached report and replaces it. After 10 minutes a report is no longer returned, though a copy can remain in memory until it is removed or the running instance is shut down.</p>
+
+<h2>Count of tool calls</h2>
+<p>Each time the MCP server is asked to run its tool, the service adds one to a total for that tool, kept in Cloudflare Durable Object storage. It stores the tool's name and the number, and nothing about the call: no address, IP address, arguments or result. Requests from the web page and the JSON API are not counted. The total is public at <a href="/api/count">/api/count</a>.</p>
 
 <h2>Rate limiting and your IP address</h2>
 <p>To limit abuse, checks that are not answered from the cache are counted per IP address (for IPv6, per /64 network) over one-hour windows. The address comes from Cloudflare. The count is held only in the memory of the running service, not written to a database or the cache. An old entry can remain there until it is replaced, cleared out, or the instance is shut down. Anthropic's shared outbound addresses get a higher limit.</p>

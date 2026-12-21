@@ -2,7 +2,7 @@
 
 Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Discord or iMessage? One tool,
 `check_link_preview(url)`, reads the page's `<head>` and the first bytes of its `og:image`, and answers with the
-preview fields, a 0-100 score, the problems per app and the meta tags to paste. No account, key, database or AI model.
+preview fields, a 0-100 score, the problems per app and the meta tags to paste. No account, key or AI model.
 
 Live at https://link-preview.flisk.si.
 
@@ -21,6 +21,8 @@ Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.fli
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
+
+`GET /api/count` answers `{"made": N}`: the number of MCP tool calls so far, read by GEL's endowment check.
 
 ## Score
 
@@ -68,7 +70,8 @@ and `unknown`, not a pass or a fail.
 
 The web page does not load the checked site's image until you click, so checking a link does not send your browser to
 that site. The Content-Security-Policy allows `https:` images only for that click; the image is loaded with no
-referrer. Cached reports, rate limit counts and logs are described in full at
+referrer. MCP tool calls are counted: a tool name and a total, nothing about the call, kept in a Durable Object.
+Cached reports, rate limit counts, that count and logs are described in full at
 https://link-preview.flisk.si/privacy (`public/privacy.html`; change it when the code changes what it keeps or sends).
 
 ## Develop
@@ -84,6 +87,7 @@ bun run build    # wrangler deploy --dry-run
 ## Layout (also the template for sibling tools)
 
 - `src/core/`: reusable, knows nothing about link previews. `mcp.ts` (protocol), `http.ts` (routes, headers),
+  `counter.ts` (tool call count),
   `net.ts` (SSRF-safe fetch with size and time limits), `guard.ts` and `checker.ts` (rate limit, cache), `text.ts`
   (third-party text in results).
 - `src/product/`: the tool.
