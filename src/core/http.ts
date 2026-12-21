@@ -57,7 +57,11 @@ async function readBody(request: Request): Promise<string | undefined> {
 	}
 }
 
-export async function route(request: Request, app: App): Promise<Response> {
+export async function route(
+	request: Request,
+	app: App,
+	onCall?: (tool: string) => void,
+): Promise<Response> {
 	const url = new URL(request.url);
 	const ip = clientIp(request.headers);
 	if (url.pathname === "/mcp") {
@@ -82,7 +86,14 @@ export async function route(request: Request, app: App): Promise<Response> {
 		};
 		const refused = versionError(body, headers);
 		if (refused) return json(refused, 400);
-		const answer = await handleMcp(body, app.mcp(ip), isModern(body, headers));
+		// GEL's own checks (user agent "gel-...") are not someone using a tool.
+		const ours = request.headers.get("user-agent")?.startsWith("gel-");
+		const answer = await handleMcp(
+			body,
+			app.mcp(ip),
+			isModern(body, headers),
+			ours ? undefined : onCall,
+		);
 		return answer === undefined ? json(undefined, 202) : json(answer);
 	}
 	const api = Object.hasOwn(app.api, url.pathname) ? app.api[url.pathname] : null;

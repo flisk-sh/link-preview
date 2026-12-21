@@ -1,4 +1,4 @@
-// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview.
+// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, and the count of tool calls.
 import { createChecker, type SharedCache } from "../core/checker";
 import { type App, json } from "../core/http";
 import type { Fetcher } from "../core/net";
@@ -40,7 +40,12 @@ const TOOL = {
 	},
 };
 
-export function createApp(deps: { fetcher: Fetcher; cache?: SharedCache }): App {
+export function createApp(deps: {
+	fetcher: Fetcher;
+	cache?: SharedCache;
+	/** The number of MCP tool calls so far; undefined when it cannot be read. */
+	total?(): Promise<number | undefined>;
+}): App {
 	const check = createChecker((url) => checkLinkPreview(url, deps.fetcher), {
 		cache: deps.cache,
 	});
@@ -61,6 +66,11 @@ export function createApp(deps: { fetcher: Fetcher; cache?: SharedCache }): App 
 			],
 		}),
 		api: {
+			// What GEL's endowment check reads.
+			"/api/count": async () => {
+				const made = await deps.total?.();
+				return made === undefined ? json({ error: "Count unavailable" }, 503) : json({ made });
+			},
 			"/api/check": async (request, ip) => {
 				const url = target(request.searchParams.get("url"));
 				if (!url) return json({ error: BAD_URL }, 400);

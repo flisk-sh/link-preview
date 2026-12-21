@@ -1,4 +1,4 @@
-// One check, cached and rate limited, shared by the MCP tool and the JSON API. No database: the Cache API keeps
+// One check, cached and rate limited, shared by the MCP tool and the JSON API. Reports are in no database: the Cache API keeps
 // reports per data centre, a small map keeps them per isolate, and the rate limit lives in the isolate's memory.
 import { isAnthropicOutbound, RateLimiter, rateKey, Slots, TtlCache } from "./guard";
 
