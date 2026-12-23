@@ -247,12 +247,10 @@ describe("directory assets", () => {
 		}
 	});
 
-	it("has a 512x512 icon and a privacy page linked from the footer", async () => {
+	it("has a 512x512 icon and the shared privacy notice linked from the footer", async () => {
 		const icon = sniffImage(await Bun.file("public/icon-512.png").bytes());
 		expect(icon).toEqual({ type: "png", width: 512, height: 512 });
-		expect(await Bun.file("public/index.html").text()).toMatch(/<footer><a href="\/privacy">/);
-		const privacy = await Bun.file("public/privacy.html").text();
-		// The CSP in _headers allows no inline script or style.
-		expect(privacy).not.toMatch(/<script|<style|style=/);
+		expect(await Bun.file("public/index.html").text()).toMatch(/<footer><a href="https:\/\/flisk\.si\/privacy\/">/);
+		expect(await Bun.file("public/_redirects").text()).toContain("/privacy https://flisk.si/privacy/ 301");
 	});
 });
