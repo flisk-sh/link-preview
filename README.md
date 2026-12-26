@@ -14,6 +14,8 @@ Live at https://link-preview.flisk.si.
 
 ## Connect
 
+<a href="https://mcps.flisk.si/#link-preview"><img width="380" height="200" src="https://mcps.flisk.si/card/link-preview.svg" alt="Link Preview Check MCP server"></a>
+
 Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.flisk.si/mcp`
 
 - Claude Code: `claude mcp add --transport http link-preview https://link-preview.flisk.si/mcp`
