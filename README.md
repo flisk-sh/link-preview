@@ -23,6 +23,7 @@ Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.fli
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
+Every call and answer: `/openapi.json` (`public/openapi.json`). Everybody together may start 5,000 new checks a day.
 
 `GET /api/count` answers `{"made": N}`: the number of MCP tool calls so far, read by GEL's endowment check.
 
