@@ -63,7 +63,10 @@ function plain(html: string): string {
 
 const string = (v: unknown, max: number) => (typeof v === "string" ? plain(v.replace(/&/g, "&amp;").replace(/</g, "&lt;")).slice(0, max) : "");
 
+/** X writes "September 5, 2025", Bluesky an ISO time. */
 function day(text: string): string | undefined {
+	const iso = /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(text);
+	if (iso) return iso[0];
 	const m = /\b([A-Z][a-z]{2})[a-z]*\.? (\d{1,2}), (\d{4})\b/.exec(text);
 	const month = m ? "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[1]) / 3 : -1;
 	return m && Number.isInteger(month) && month >= 0
@@ -94,7 +97,7 @@ export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswe
 	return {
 		url,
 		network,
-		author: string(data.author_name, 100).replace(/\n/g, " ") || handle,
+		author: string(data.author_name, 200).replace(/\n/g, " ").replace(` (@${handle})`, "").slice(0, 100) || handle,
 		handle,
 		authorUrl: profile + encodeURIComponent(handle),
 		text: plain(body[1]).slice(0, 5000),
