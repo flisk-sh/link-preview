@@ -548,6 +548,26 @@
 					"date": {
 						"type": "string",
 						"description": "YYYY-MM-DD. Not there when the network gave no date that can be read."
+					},
+					"avatar": {
+						"type": "string",
+						"description": "The address of the profile picture at the network. The fields from here on are not there when the network did not give them."
+					},
+					"verified": {
+						"type": "boolean",
+						"description": "True when the network shows a check beside the name."
+					},
+					"replies": {
+						"type": "integer",
+						"description": "Replies when the post was read, up to 10 minutes ago."
+					},
+					"reposts": {
+						"type": "integer",
+						"description": "Reposts. Bluesky only: X does not give this number."
+					},
+					"likes": {
+						"type": "integer",
+						"description": "Likes."
 					}
 				},
 				"required": [

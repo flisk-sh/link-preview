@@ -56,7 +56,7 @@ describe("GET /api/post", () => {
 			date: "2025-09-05",
 		});
 		await get(`${POST}?s=20`, "", a);
-		expect(seen).toEqual([`https://publish.x.com/oembed?omit_script=1&dnt=true&url=${encodeURIComponent(POST)}`]);
+		expect(seen.filter((u) => !u.includes("syndication"))).toEqual([`https://publish.x.com/oembed?omit_script=1&dnt=true&url=${encodeURIComponent(POST)}`]);
 	});
 
 	test("the card has the post as text, and nothing in the post becomes markup", async () => {
@@ -69,8 +69,55 @@ describe("GET /api/post", () => {
 		expect(html).not.toMatch(/<script|<b>Ana <b>/);
 		expect(html).toContain("&#60;script&#62;");
 		expect(html).toContain("<span>#tag</span>");
-		expect(html).toContain("3 January 2026");
-		expect(html).toContain("<b>Ana &#60;b&#62;</b><small>@ana.example</small>");
+		expect(html).toContain("Jan 3, 2026");
+		expect(html).toContain('<b>Ana &#60;b&#62;</b><span class="at">@ana.example</span>');
+	});
+
+	const PIXEL = new Uint8Array([0xff, 0xd8, 0xff]);
+	const embeds = (extras: unknown, picture = () => new Response(PIXEL, { headers: { "content-type": "image/jpeg" } })) =>
+		spyOn(globalThis, "fetch").mockImplementation((async (input: URL) => {
+			const u = String(input);
+			if (u.includes("/oembed")) return Response.json(u.includes("bsky") ? BSKY : X);
+			return /tweet-result|getPostThread/.test(u) ? Response.json(extras) : picture();
+		}) as never);
+	// The fields react-tweet reads from the same address: https://github.com/vercel/react-tweet
+	const TWEET = {
+		__typename: "Tweet",
+		favorite_count: 9812,
+		conversation_count: 1,
+		user: { is_blue_verified: true, profile_image_url_https: "https://pbs.twimg.com/profile_images/1/a_normal.jpg" },
+	};
+
+	test("the photo, the check and the counts are in the card, and the card still loads nothing", async () => {
+		embeds(TWEET);
+		const a = app();
+		const facts = await (await get(POST, "", a)).json();
+		expect(facts).toMatchObject({ author: "Klaas", avatar: "https://pbs.twimg.com/profile_images/1/a_bigger.jpg", verified: true, replies: 1, likes: 9812 });
+		expect(facts).not.toHaveProperty("photo");
+		expect(facts).not.toHaveProperty("reposts");
+		const res = await get(POST, "&format=card", a);
+		const html = await res.text();
+		expect(html).toContain('src="data:image/jpeg;base64,/9j/"');
+		expect(html).toContain('aria-label="Verified account"');
+		expect(html).toContain('aria-label="1 reply"');
+		expect(html).toContain("9.8K");
+		expect(html).not.toContain("reposts");
+		expect(html).not.toMatch(/src="http/);
+		expect(res.headers.get("content-security-policy")).toContain("img-src data:;");
+	});
+
+	test("Bluesky gives its counts too, reposts included", async () => {
+		embeds({ thread: { post: { replyCount: 0, repostCount: 2, likeCount: 3, author: { avatar: "https://cdn.bsky.app/img/avatar/plain/did:plc:1/abc@jpeg", verification: { verifiedStatus: "valid" } } } } });
+		expect(await (await get("https://bsky.app/profile/ana.example/post/3k")).json()).toMatchObject({
+			avatar: "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:1/abc@jpeg", verified: true, replies: 0, reposts: 2, likes: 3,
+		});
+	});
+
+	test("a picture from anywhere else, or one that is not a picture, is not used", async () => {
+		embeds({ ...TWEET, user: { profile_image_url_https: "https://evil.example/a.jpg" } });
+		expect(await (await get(POST)).json()).not.toHaveProperty("avatar");
+		embeds(TWEET, () => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }));
+		expect(await (await get(POST, "&format=card")).text()).toContain('<i class="face"');
 	});
 
 	test("a deleted post is 404, a network that is down is 502 and is not remembered", async () => {

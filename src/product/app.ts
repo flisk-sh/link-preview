@@ -16,7 +16,7 @@ const BAD_POST = "Give the address of one post on X or Bluesky in url, for examp
 const { "x-frame-options": _, ...FRAMED } = SECURITY_HEADERS;
 const CARD_HEADERS = {
 	...FRAMED,
-	"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
+	"content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
 	"content-type": "text/html; charset=utf-8",
 	"cache-control": "public, max-age=600",
 };
@@ -113,7 +113,9 @@ export function createApp(deps: {
 				const status = "missing" in answer ? 404 : 200;
 				if (request.searchParams.get("format") === "card")
 					return new Response(cardPage(answer), { status, headers: CARD_HEADERS });
-				return "missing" in answer ? json({ error: answer.missing }, status) : json(answer);
+				if ("missing" in answer) return json({ error: answer.missing }, status);
+				const { photo: _, ...facts } = answer;
+				return json(facts);
 			},
 		},
 	};

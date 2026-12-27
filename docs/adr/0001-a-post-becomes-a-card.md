@@ -4,7 +4,7 @@ Status: Accepted (2026-12-28, asked for by the owner). Used by connectors [ADR 0
 
 ## In short
 
-- `GET /api/post?url=<post>` gives a public post as facts: author, handle, text, date, address.
+- `GET /api/post?url=<post>` gives a public post as facts: author, handle, text, date, address, and when the network gives them the profile picture, the check and the counts.
 - `GET /api/post?url=<post>&format=card` gives the same post as a small page, made for an iframe.
 - This service owns reading a post. Other Flisk sites do not each write their own.
 
@@ -17,14 +17,18 @@ Both networks publish an oEmbed address that needs no key: [X](https://docs.x.co
 ## Decision
 
 1. Read the post through the network's oEmbed. Take the author, the text of the first paragraph and the date. Throw the rest of their HTML away.
-2. Draw our own card. It loads nothing from anywhere: no script, no picture, no font. A reader of our page is not reported to X.
+2. Draw our own card, laid out like a post in the network's own list: photo on the left, name, check, handle and date on one line, the text under them, then the counts. It loads nothing from anywhere: no script, no font, and the photo is inside the page. A reader of our page is not reported to X.
 3. The whole card is one link to the original post.
 4. Only `format=card` may stand in a frame on another site. Every other answer still refuses it.
 5. A deleted or private post answers 404. An answer is kept for 10 minutes, so a deleted post leaves our cards soon after. A network that does not answer is 502 and is not kept.
 
+6. The photo, the check and the counts come from a second address: the one X's own embed reads (not documented), and Bluesky's [public API](https://docs.bsky.app/docs/api/app-bsky-feed-get-post-thread). When it is silent, the card is drawn without them and a letter stands in for the photo. The post itself never depends on it.
+
+Point 6 was added on 2026-12-28. The first card used oEmbed alone, and the owner said it did not look like a real post. Without a face and the counts, nobody recognises one.
+
 ## What the card does not show
 
-- **The profile picture and the counts.** oEmbed has neither. A letter stands in for the picture.
+- **Reposts and views on X.** Its embed address does not give them. A number we do not have is left out, never shown as 0.
 - **Pictures, video, polls and quoted posts.** Only the text. The link leads to the rest.
 
 ## Options
@@ -33,7 +37,7 @@ Both networks publish an oEmbed address that needs no key: [X](https://docs.x.co
 | --- | --- |
 | **oEmbed and our own card** | Documented, no key, the same for both networks |
 | X's own embed script | Looks exact, but loads X's script and cookies on our pages |
-| The address X's embeds use inside | Has the picture and the counts, but it is not documented and may stop any day |
+| The address X's embeds use inside, alone | Has the photo and the counts, but it is not documented and may stop any day. Used for the extras only |
 | X's paid API | A key and a bill for one quote |
 | A screenshot | Exact, but it is one picture made by hand. Fine for a single article, no use to Grow or chat |
 
