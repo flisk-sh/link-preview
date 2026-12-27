@@ -8,16 +8,16 @@ const resolve = (async () => [{ address: "93.184.216.34", family: 4 }]) as never
 const app = () => createApp({ fetcher: (url, options) => safeFetch(url, { ...options, resolve, pin: false }) });
 const POST = "https://x.com/forgebitz/status/1963921086392729692";
 
-// The shape in X's own docs: https://docs.x.com/x-for-websites/oembed-api
+// X's shape is in its docs: https://docs.x.com/x-for-websites/oembed-api. Bluesky puts the handle in the name and an ISO time in the link.
 const X = {
 	author_name: "Klaas",
 	author_url: "https://twitter.com/forgebitz",
 	html: `<blockquote class="twitter-tweet"><p lang="en" dir="ltr">i changed all our &quot;loading...&quot; states to &quot;thinking..&quot;<br><br>we are an agentic AI startup now</p>&mdash; Klaas (@forgebitz) <a href="https://twitter.com/forgebitz/status/1963921086392729692?ref_src=twsrc%5Etfw">September 5, 2025</a></blockquote>`,
 };
 const BSKY = {
-	author_name: "Ana <b>",
+	author_name: "Ana <b> (@ana.example)",
 	author_url: "https://bsky.app/profile/ana.example",
-	html: `<blockquote class="bluesky-embed"><p lang="en">hi &lt;script&gt;alert(1)&lt;/script&gt; <a href="#">#tag</a></p>&mdash; Ana (<a href="https://bsky.app/profile/did:plc:1">@ana.example</a>) <a href="https://bsky.app/profile/x/post/3k">Jan 3, 2026 at 10:00 AM</a></blockquote>`,
+	html: `<blockquote class="bluesky-embed"><p lang="en">hi &lt;script&gt;alert(1)&lt;/script&gt; <a href="#">#tag</a></p>&mdash; Ana (<a href="https://bsky.app/profile/did:plc:1">@ana.example</a>) <a href="https://bsky.app/profile/x/post/3k">2026-01-03T10:00:00.000Z</a></blockquote>`,
 };
 
 function network(answer: () => Response) {
@@ -70,6 +70,7 @@ describe("GET /api/post", () => {
 		expect(html).toContain("&#60;script&#62;");
 		expect(html).toContain("<span>#tag</span>");
 		expect(html).toContain("3 January 2026");
+		expect(html).toContain("<b>Ana &#60;b&#62;</b><small>@ana.example</small>");
 	});
 
 	test("a deleted post is 404, a network that is down is 502 and is not remembered", async () => {
