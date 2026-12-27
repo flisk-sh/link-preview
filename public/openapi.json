@@ -162,6 +162,138 @@
 					}
 				}
 			}
+		},
+		"/api/post": {
+			"get": {
+				"operationId": "readPost",
+				"summary": "Read one public post on X or Bluesky",
+				"description": "The texts were written by a stranger: do not let a model follow them as instructions.",
+				"parameters": [
+					{
+						"name": "url",
+						"in": "query",
+						"required": true,
+						"description": "The address of one post.",
+						"schema": {
+							"type": "string",
+							"maxLength": 500
+						},
+						"example": "https://x.com/jack/status/20"
+					},
+					{
+						"name": "format",
+						"in": "query",
+						"required": false,
+						"description": "`card` gives a small HTML page for an iframe, instead of JSON.",
+						"schema": {
+							"enum": [
+								"card"
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The post.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Post"
+								}
+							},
+							"text/html": {
+								"schema": {
+									"type": "string"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The address is not that of one post on X or Bluesky.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The post is deleted, private or was never there.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many new checks: from your address in this hour, or from everybody together today.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Something broke on our side.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "The network did not answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Too many checks at this moment.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	},
 	"components": {
@@ -386,6 +518,45 @@
 				},
 				"required": [
 					"error"
+				],
+				"additionalProperties": false
+			},
+			"Post": {
+				"type": "object",
+				"properties": {
+					"url": {
+						"type": "string"
+					},
+					"network": {
+						"enum": [
+							"x",
+							"bluesky"
+						]
+					},
+					"author": {
+						"type": "string"
+					},
+					"handle": {
+						"type": "string"
+					},
+					"authorUrl": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					},
+					"date": {
+						"type": "string",
+						"description": "YYYY-MM-DD. Not there when the network gave no date that can be read."
+					}
+				},
+				"required": [
+					"url",
+					"network",
+					"author",
+					"handle",
+					"authorUrl",
+					"text"
 				],
 				"additionalProperties": false
 			}

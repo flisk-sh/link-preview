@@ -40,4 +40,4 @@ Both networks publish an oEmbed address that needs no key: [X](https://docs.x.co
 ## Consequences
 
 - If X closes or changes its oEmbed, cards of X posts stop with a 502. Text already saved by another site stays there.
-- Calls from Connectors and Grow come through a service binding with no client address, so they share one allowance of 60 uncached posts an hour per isolate.
+- Calls from Connectors and Grow come through a service binding with no client address, so they share one allowance of 60 uncached posts an hour per isolate. New posts also count in the 5,000 new checks a day for everybody.

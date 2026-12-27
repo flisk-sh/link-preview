@@ -66,6 +66,7 @@ export function createApp(deps: {
 	});
 	const post = createChecker((key) => readPost(key.slice("post:".length), deps.fetcher), {
 		cache: deps.cache,
+		dayWait: deps.dayWait,
 	});
 	return {
 		mcp: (ip) => ({
