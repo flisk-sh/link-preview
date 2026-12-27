@@ -1,6 +1,7 @@
 // One public post from X or Bluesky, as facts and as a card (docs/adr/0001). Both networks answer oEmbed without a key, and
 // both put the text in the first <p> and the date in the last link of the HTML they return. Only that is read: their HTML
-// and scripts never reach a visitor.
+// and scripts never reach a visitor. The photo, the check and the counts are extras from the address each network's own embed
+// uses. When that one is silent, the card is drawn without them.
 import type { Fetcher } from "../core/net";
 import { SITE } from "./site";
 
@@ -13,10 +14,21 @@ export interface Post {
 	text: string;
 	/** YYYY-MM-DD, when the network gave a date that can be read. */
 	date?: string;
+	/** Extras: not there when the network did not give them. X gives no reposts. */
+	avatar?: string;
+	verified?: true;
+	replies?: number;
+	reposts?: number;
+	likes?: number;
 }
 
 /** `missing` is an answer (deleted, private, never there) and is cached; a network that does not answer throws. */
-export type PostAnswer = Post | { missing: string };
+export type PostAnswer = (Post & { photo?: string }) | { missing: string };
+
+type Extras = Pick<Post, "avatar" | "verified" | "replies" | "reposts" | "likes"> & {
+	/** The profile picture itself, as a data: address, so that the card loads nothing. */
+	photo?: string;
+};
 
 const NETWORKS = {
 	x: { name: "X", oembed: "https://publish.x.com/oembed?omit_script=1&dnt=true&url=", profile: "https://x.com/" },
@@ -74,9 +86,62 @@ function day(text: string): string | undefined {
 		: undefined;
 }
 
+/** The address X's own embed reads. Not documented; the token is worked out the way its script does it. */
+const xExtras = (id: string) =>
+	`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "")}`;
+
+/** Only these two places hold profile pictures. The small size of each is asked for. */
+function avatarOf(value: unknown): string | undefined {
+	if (typeof value !== "string" || value.length > 300) return undefined;
+	if (/^https:\/\/pbs\.twimg\.com\/profile_images\/[\w./-]+$/.test(value)) return value.replace(/_normal(?=\.\w+$)/, "_bigger");
+	if (/^https:\/\/cdn\.bsky\.app\/img\/avatar(_thumbnail)?\/plain\/[\w:.%-]+\/[\w@.-]+$/.test(value)) return value.replace("/img/avatar/", "/img/avatar_thumbnail/");
+	return undefined;
+}
+
+const count = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined);
+
+/** Never throws: a post without its extras is still a post. */
+async function readExtras(url: string, network: Post["network"], fetcher: Fetcher): Promise<Extras> {
+	try {
+		const [, , , a, b, c, d] = url.split("/");
+		const [who, id] = network === "x" ? [a, c] : [b, d];
+		const res = await fetcher(
+			network === "x"
+				? xExtras(id)
+				: `https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?depth=0&parentHeight=0&uri=${encodeURIComponent(`at://${who}/app.bsky.feed.post/${id}`)}`,
+			{ userAgent: SITE.userAgent, accept: "application/json", maxBytes: 256 * 1024, maxRedirects: 1, timeoutMs: 4000 },
+		);
+		if (res.error || res.status !== 200) return {};
+		const data = JSON.parse(res.body);
+		const post = network === "x" ? data : data.thread?.post;
+		const user = network === "x" ? post?.user : post?.author;
+		if (!post || !user) return {};
+		const avatar = avatarOf(network === "x" ? user.profile_image_url_https : user.avatar);
+		const badge = user.verification;
+		const verified = network === "x" ? user.is_blue_verified === true || user.verified === true : badge?.verifiedStatus === "valid" || badge?.trustedVerifierStatus === "valid";
+		const found: Extras = {
+			avatar,
+			verified: verified || undefined,
+			replies: count(network === "x" ? post.conversation_count : post.replyCount),
+			reposts: count(post.repostCount),
+			likes: count(network === "x" ? post.favorite_count : post.likeCount),
+		};
+		if (avatar) {
+			const picture = await fetcher(avatar, { userAgent: SITE.userAgent, accept: "image/*", binary: true, maxBytes: 64 * 1024, maxRedirects: 1, timeoutMs: 3000 });
+			const type = /^image\/(?:jpeg|png|webp)(?=;|$)/.exec(picture.headers["content-type"] ?? "")?.[0];
+			if (!picture.error && picture.status === 200 && type && picture.bytes?.length && !picture.truncated)
+				found.photo = `data:${type};base64,${Buffer.from(picture.bytes).toString("base64")}`;
+		}
+		return JSON.parse(JSON.stringify(found));
+	} catch {
+		return {};
+	}
+}
+
 export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswer> {
 	const network = url.startsWith("https://x.com/") ? "x" : "bluesky";
 	const { name, oembed, profile } = NETWORKS[network];
+	const extras = readExtras(url, network, fetcher);
 	const res = await fetcher(oembed + encodeURIComponent(url), {
 		userAgent: SITE.userAgent,
 		accept: "application/json",
@@ -102,6 +167,7 @@ export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswe
 		authorUrl: profile + encodeURIComponent(handle),
 		text: plain(body[1]).slice(0, 5000),
 		...(date && { date }),
+		...(await extras),
 	};
 }
 
@@ -119,22 +185,43 @@ const rich = (text: string) =>
 		.map((part, i) => (i % 2 ? `<span>${esc(part)}</span>` : esc(part)))
 		.join("");
 
+const CHECK = "M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z";
+/** The row under a post: what it counts and its icon. A number the network did not give is left out, never shown as 0. */
+const COUNTS = [
+	["replies", "M1.751 10c0-4.42 3.584-8 8.005-8h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.01zm8.005-6c-3.317 0-6.005 2.69-6.005 6 0 3.37 2.77 6.08 6.138 6.01l.351-.01h1.761v2.3l5.087-2.81c1.951-1.08 3.163-3.13 3.163-5.36 0-3.39-2.744-6.13-6.129-6.13H9.756z"],
+	["reposts", "M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"],
+	["likes", "M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91zm4.187 7.69c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"],
+] as const;
+const short = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const icon = (path: string, more = 'aria-hidden="true"') => `<svg viewBox="0 0 24 24" ${more}><path d="${path}"/></svg>`;
+
+function postCard(post: Post & { photo?: string }): string {
+	const { name } = NETWORKS[post.network];
+	const face = post.photo ? `<img class="face" src="${esc(post.photo)}" alt="">` : `<i class="face" aria-hidden="true">${esc([...post.author][0].toUpperCase())}</i>`;
+	const check = post.verified ? icon(CHECK, 'class="check" role="img" aria-label="Verified account"') : "";
+	const date = post.date
+		? `<span class="dot">·</span><time datetime="${post.date}">${new Date(`${post.date}T00:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</time>`
+		: "";
+	const counts = COUNTS.flatMap(([key, path]) => {
+		const n = post[key];
+		return n === undefined ? [] : [`<span class="n" role="img" aria-label="${n} ${n === 1 ? (key === "replies" ? "reply" : key.slice(0, -1)) : key}">${icon(path)}${short(n)}</span>`];
+	}).join("");
+	return `<a class="card ${post.network}" href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">${face}<div class="main"><div class="head"><b>${esc(post.author)}</b>${check}<span class="at">@${esc(post.handle)}</span>${date}<svg class="mark" viewBox="0 0 24 24" role="img" aria-label="${name}">${MARKS[post.network]}</svg></div><p class="text">${rich(post.text)}</p>${counts && `<div class="counts">${counts}</div>`}</div></a>`;
+}
+
 /** A page that holds the card alone, made for an iframe. It loads nothing: no script, picture or font from anywhere. */
 export function cardPage(answer: PostAnswer): string {
-	const card =
-		"missing" in answer
-			? `<div class="card"><p class="text">${esc(answer.missing)}</p></div>`
-			: `<a class="card" href="${esc(answer.url)}" target="_blank" rel="noopener noreferrer"><div class="head"><i aria-hidden="true">${esc([...answer.author][0].toUpperCase())}</i><div class="who"><b>${esc(answer.author)}</b><small>@${esc(answer.handle)}</small></div><svg viewBox="0 0 24 24" role="img" aria-label="${NETWORKS[answer.network].name}">${MARKS[answer.network]}</svg></div><p class="text">${rich(answer.text)}</p><small class="foot">${answer.date ? `<time datetime="${answer.date}">${new Date(`${answer.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time>` : ""}<span>Read it on ${NETWORKS[answer.network].name}</span></small></a>`;
+	const card = "missing" in answer ? `<div class="card"><p class="text">${esc(answer.missing)}</p></div>` : postCard(answer);
 	const title = "missing" in answer ? "Post not available" : `${answer.author} on ${NETWORKS[answer.network].name}`;
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d10);--ink:light-dark(#0f1419,#eef1f4);--mute:light-dark(#536471,#94a0ab);--line:light-dark(#dce1e6,#2b3137);--link:light-dark(#0b69b7,#5db3f5)}
-body{margin:0;padding:8px;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-.card{display:block;box-sizing:border-box;max-width:560px;margin:auto;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);text-decoration:none}
-a.card:hover{border-color:var(--mute)}a.card:focus-visible{outline:3px solid var(--link);outline-offset:2px}
-.head{display:flex;align-items:center;gap:12px}.head i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 19px/1 system-ui,sans-serif}
-.who{flex:1;min-width:0;line-height:1.25}.who b,.who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-svg{flex:none;width:22px;height:22px;fill:currentColor}small{font-size:14px;color:var(--mute)}
-.text{margin:14px 0;font-size:20px;white-space:pre-wrap;overflow-wrap:anywhere}div>.text:only-child{margin:0;font-size:16px}.text span{color:var(--link)}
-.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}.foot span{color:var(--link)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0f1419,#e7e9ea);--mute:light-dark(#536471,#8b9197);--line:light-dark(#cfd9de,#2f3336);--link:light-dark(#006fd6,#1d9bf0);--over:light-dark(#f7f9f9,#080808)}
+body{margin:0;padding:8px;font:15px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.card{display:flex;gap:8px;box-sizing:border-box;max-width:598px;margin:auto;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);text-decoration:none}
+a.card:hover{background:var(--over)}a.card:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.face{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 17px/1 system-ui,sans-serif}.bluesky i.face{background:#0069cc;color:#fff}
+.main{flex:1;min-width:0}.head{display:flex;align-items:center;gap:4px;color:var(--mute);white-space:nowrap}.head b,.at{overflow:hidden;text-overflow:ellipsis}.head b{color:var(--ink);flex:0 1 auto}.at{flex:0 4 auto;min-width:3ch}time{flex:none}
+svg{flex:none;fill:currentColor}.check{width:18px;height:18px;color:#1d9bf0}.mark{width:18px;height:18px;margin-left:auto;color:var(--ink)}.bluesky .mark{color:#0085ff}
+.text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.text span{color:var(--link)}
+.counts{display:flex;gap:16px;max-width:425px;margin-top:12px;color:var(--mute);font-size:13px;line-height:19px}.n{display:flex;flex:1;align-items:center;gap:6px}.n svg{width:18.75px;height:18.75px}
 </style></head><body>${card}</body></html>`;
 }
