@@ -50,7 +50,7 @@ const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', a
 function plain(html: string): string {
 	return html
 		.replace(/<br\s*\/?>/gi, "\n")
-		.replace(/<[^>]*>/g, "")
+		.split("<").map((part, i) => (!i ? part : /^[\s\d=-]/.test(part) ? "<" + part : part.slice(part.indexOf(">") + 1))).join("")
 		.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(\w{2,6}));/gi, (all, dec, hex, name) => {
 			if (name) return NAMED[name.toLowerCase()] ?? all;
 			const code = dec ? Number(dec) : Number.parseInt(hex, 16);
