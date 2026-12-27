@@ -56,11 +56,13 @@ const TOOL = {
 export function createApp(deps: {
 	fetcher: Fetcher;
 	cache?: SharedCache;
+	dayWait?: () => Promise<number>;
 	/** The number of MCP tool calls so far; undefined when it cannot be read. */
 	total?(): Promise<number | undefined>;
 }): App {
 	const check = createChecker((url) => checkLinkPreview(url, deps.fetcher), {
 		cache: deps.cache,
+		dayWait: deps.dayWait,
 	});
 	const post = createChecker((key) => readPost(key.slice("post:".length), deps.fetcher), {
 		cache: deps.cache,

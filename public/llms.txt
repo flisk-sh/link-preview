@@ -1,0 +1,17 @@
+# Link Preview Check
+
+> Reads one public page and says how its link looks in Slack, X, LinkedIn, Facebook, WhatsApp, Discord and iMessage, with a score from 0 to 100 and the tags to paste. Free, without an account or a key.
+
+## API
+
+- [Description of the API](https://link-preview.flisk.si/openapi.json): OpenAPI 3.1, every call with its answers
+- [Example](https://link-preview.flisk.si/api/check?url=example.com)
+
+## For agents
+
+- MCP server without sign-in: `https://link-preview.flisk.si/mcp` (Streamable HTTP)
+
+## More
+
+- [Source code](https://github.com/flisk-sh/link-preview)
+- [All Flisk APIs](https://platform.flisk.si/apis)

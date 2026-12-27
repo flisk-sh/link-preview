@@ -23,6 +23,7 @@ Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.fli
 - claude.ai: Settings, Connectors, Add custom connector, paste the address.
 
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
+Every call and answer: `/openapi.json` (`public/openapi.json`). Everybody together may start 5,000 new checks a day.
 
 A post on X or Bluesky as facts: `GET /api/post?url=https://x.com/jack/status/20`. Add `&format=card` for a small page to
 put in an iframe ([why](docs/adr/0001-a-post-becomes-a-card.md)).

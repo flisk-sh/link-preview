@@ -23,7 +23,7 @@ async function send(path: string, body?: unknown, headers: Record<string, string
 	const later: Promise<unknown>[] = [];
 	const response = await worker.fetch(
 		new Request(`https://x.example${path}`, body ? { method: "POST", body: JSON.stringify(body), headers } : { headers }),
-		{ COUNTER },
+		{ COUNTER, DAILY: COUNTER },
 		{ waitUntil: (p) => void later.push(p) },
 	);
 	await Promise.all(later);
