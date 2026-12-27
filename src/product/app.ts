@@ -1,12 +1,25 @@
-// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, and the count of tool calls.
+// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, one route for a post on X or
+// Bluesky, and the count of tool calls.
 import { createChecker, type SharedCache } from "../core/checker";
-import { type App, json } from "../core/http";
+import { type App, json, SECURITY_HEADERS } from "../core/http";
 import type { Fetcher } from "../core/net";
 import { checkLinkPreview, target } from "./check";
+import { cardPage, postTarget, readPost } from "./post";
 import { reportText } from "./report";
 import { SITE } from "./site";
 
 const BAD_URL = "Give a public web address in url, for example example.com/blog/post.";
+
+const BAD_POST = "Give the address of one post on X or Bluesky in url, for example https://x.com/jack/status/20.";
+
+/** The card may stand in a frame on any site: it is one link, with nothing to press by mistake. */
+const { "x-frame-options": _, ...FRAMED } = SECURITY_HEADERS;
+const CARD_HEADERS = {
+	...FRAMED,
+	"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
+	"content-type": "text/html; charset=utf-8",
+	"cache-control": "public, max-age=600",
+};
 
 const INSTRUCTIONS =
 	"Use check_link_preview when someone asks why a shared link looks broken, has no image or shows the wrong title in Slack, X (Twitter), LinkedIn, Facebook, WhatsApp, Discord or iMessage, or wants to check Open Graph and Twitter card tags before sharing. It reads one public page's head and the start of its preview image, and returns a 0-100 score, problems per platform and the meta tags to paste. It does not run JavaScript, cannot see private or logged-in pages, and cannot see what an app has cached.";
@@ -49,6 +62,9 @@ export function createApp(deps: {
 	const check = createChecker((url) => checkLinkPreview(url, deps.fetcher), {
 		cache: deps.cache,
 	});
+	const post = createChecker((key) => readPost(key.slice("post:".length), deps.fetcher), {
+		cache: deps.cache,
+	});
 	return {
 		mcp: (ip) => ({
 			info: { name: SITE.id, title: `${SITE.name} MCP`, version: SITE.version },
@@ -80,6 +96,21 @@ export function createApp(deps: {
 					: json({ error: report.error }, report.status, {
 							"retry-after": String(report.retryAfter),
 						});
+			},
+			// A post on X or Bluesky as facts, or with format=card as a page for an iframe (docs/adr/0001).
+			"/api/post": async (request, ip) => {
+				const url = postTarget(request.searchParams.get("url"));
+				if (!url) return json({ error: BAD_POST }, 400);
+				const answer = await post(`post:${url}`, ip).catch((error) => {
+					console.error(error);
+					return { error: "The network did not answer. Try again in a minute.", status: 502, retryAfter: 60 };
+				});
+				if ("error" in answer)
+					return json({ error: answer.error }, answer.status, { "retry-after": String(answer.retryAfter) });
+				const status = "missing" in answer ? 404 : 200;
+				if (request.searchParams.get("format") === "card")
+					return new Response(cardPage(answer), { status, headers: CARD_HEADERS });
+				return "missing" in answer ? json({ error: answer.missing }, status) : json(answer);
 			},
 		},
 	};

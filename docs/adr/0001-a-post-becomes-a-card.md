@@ -1,0 +1,43 @@
+# 0001. A post on X or Bluesky becomes a card any Flisk site can show
+
+Status: Accepted (2026-12-28, asked for by the owner). Used by connectors [ADR 0173](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0173-a-post-through-the-link-preview-connector.md) and Grow [ADR 0002](https://github.com/flisk-sh/grow/blob/main/docs/adr/0002-a-pasted-post-is-a-lead.md).
+
+## In short
+
+- `GET /api/post?url=<post>` gives a public post as facts: author, handle, text, date, address.
+- `GET /api/post?url=<post>&format=card` gives the same post as a small page, made for an iframe.
+- This service owns reading a post. Other Flisk sites do not each write their own.
+
+## Context
+
+An article of ours starts with a joke from X, and quoted it as plain text. Grow draws post drafts as X and Bluesky cards, but cannot show a real post. Chat cannot read a link to a post. This service already turns a link into what people see, with a guarded fetch, a cache and a rate limit.
+
+Both networks publish an oEmbed address that needs no key: [X](https://docs.x.com/x-for-websites/oembed-api) and [Bluesky](https://docs.bsky.app/docs/advanced-guides/oembed).
+
+## Decision
+
+1. Read the post through the network's oEmbed. Take the author, the text of the first paragraph and the date. Throw the rest of their HTML away.
+2. Draw our own card. It loads nothing from anywhere: no script, no picture, no font. A reader of our page is not reported to X.
+3. The whole card is one link to the original post.
+4. Only `format=card` may stand in a frame on another site. Every other answer still refuses it.
+5. A deleted or private post answers 404. An answer is kept for 10 minutes, so a deleted post leaves our cards soon after. A network that does not answer is 502 and is not kept.
+
+## What the card does not show
+
+- **The profile picture and the counts.** oEmbed has neither. A letter stands in for the picture.
+- **Pictures, video, polls and quoted posts.** Only the text. The link leads to the rest.
+
+## Options
+
+| Option | Why, or why not |
+| --- | --- |
+| **oEmbed and our own card** | Documented, no key, the same for both networks |
+| X's own embed script | Looks exact, but loads X's script and cookies on our pages |
+| The address X's embeds use inside | Has the picture and the counts, but it is not documented and may stop any day |
+| X's paid API | A key and a bill for one quote |
+| A screenshot | Exact, but it is one picture made by hand. Fine for a single article, no use to Grow or chat |
+
+## Consequences
+
+- If X closes or changes its oEmbed, cards of X posts stop with a 502. Text already saved by another site stays there.
+- Calls from Connectors and Grow come through a service binding with no client address, so they share one allowance of 60 uncached posts an hour per isolate.
