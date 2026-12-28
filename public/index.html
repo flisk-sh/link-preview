@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flisk Link Preview Check: why does my shared link look broken?</title>
-<meta name="description" content="Check how a link previews on Slack, X, LinkedIn, Facebook, WhatsApp, Discord and iMessage, and get the meta tags to fix it.">
+<meta name="description" content="Paste a link and see it as a post on X, Hacker News, Reddit, LinkedIn, Facebook, Bluesky, Slack, Discord, WhatsApp and iMessage. Then get the meta tags to fix it.">
 <link rel="canonical" href="https://link-preview.flisk.si/">
 <meta property="og:title" content="Link Preview Check">
 <meta property="og:description" content="Why does my shared link look broken? Get the problems per app and the meta tags to paste.">
@@ -15,58 +15,108 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A link preview card">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fcfbf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10110f" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <link rel="stylesheet" href="/shell.css">
 <link rel="stylesheet" href="/product.css">
-<script src="/app.js" defer></script>
-<script src="https://flisk.si/assets/bar.js" defer></script></head>
+<script src="/app.js" type="module"></script>
+<script src="https://flisk.si/assets/bar.js" defer></script>
+<script src="https://flisk.si/assets/footer.js" defer></script>
+</head>
 <body>
-<main>
-<h1>Link Preview Check</h1>
-<p>Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Discord or iMessage? Paste its address.</p>
-<p>Or paste a post from X, Bluesky, Hacker News or Reddit, and get a card of it for your own page.</p>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" class="sprite" aria-hidden="true"><defs>
+<symbol id="i-x" viewBox="0 0 24 24" ><path d="M18.2 2.2h3.4l-7.4 8.5L23 22.2h-6.8l-5.3-7-6.1 7H1.4l7.9-9.1L1 2.2h7l4.8 6.4 5.4-6.4Zm-1.2 18h1.9L7 4.1H5l12 16.1Z"/></symbol>
+<symbol id="i-hn" viewBox="0 0 24 24" ><path d="M0 0h24v24H0z" fill="#f60"/><path d="M6.5 4.500h2.300l3.200 6.200 3.200-6.200h2.300l-4.500 8.300v6.700h-2v-6.700z" fill="#fff"/></symbol>
+<symbol id="i-reddit" viewBox="0 0 24 24" ><path d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z"/></symbol>
+<symbol id="i-bluesky" viewBox="0 0 24 24" ><path d="M5.8 3.6C8.3 5.5 11 9.3 12 11.3c1-2 3.7-5.8 6.200-7.700 1.800-1.400 4.800-2.400 4.800 1 0 .7-.4 5.700-.6 6.500-.8 2.800-3.600 3.500-6.100 3.100 4.400.7 5.500 3.200 3.100 5.700-4.600 4.700-6.600-1.200-7.100-2.700-.1-.3-.1-.4-.3-.4s-.2.1-.3.4c-.5 1.500-2.500 7.400-7.100 2.700-2.400-2.500-1.300-5 3.100-5.700-2.500.4-5.300-.3-6.100-3.100C1.400 10.300 1 5.300 1 4.600c0-3.400 3-2.400 4.800-1Z"/></symbol>
+<symbol id="i-linkedin" viewBox="0 0 24 24" ><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></symbol>
+<symbol id="i-facebook" viewBox="0 0 24 24" ><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></symbol>
+<symbol id="i-slack" viewBox="0 0 24 24" ><path fill="#e01e5a" d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313z"/><path fill="#36c5f0" d="M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312z"/><path fill="#2eb67d" d="M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312z"/><path fill="#ecb22e" d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></symbol>
+<symbol id="i-discord" viewBox="0 0 24 24" ><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
+<symbol id="i-whatsapp" viewBox="0 0 24 24" ><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+<symbol id="i-imessage" viewBox="0 0 24 24" ><path d="M12 2C6.2 2 1.500 5.900 1.500 10.700c0 3 1.900 5.700 4.800 7.200-.2 1.400-1 2.700-2.300 3.800 2.200-.1 4.200-.9 5.700-2.400.7.100 1.500.200 2.300.200 5.800 0 10.500-3.900 10.500-8.800S17.800 2 12 2Z"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" ><path d="M1.751 10c0-4.42 3.584-8 8.005-8h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.01zm8.005-6c-3.317 0-6.005 2.69-6.005 6 0 3.37 2.77 6.08 6.138 6.01l.351-.01h1.761v2.3l5.087-2.81c1.951-1.08 3.163-3.13 3.163-5.36 0-3.39-2.744-6.13-6.129-6.13H9.756z"/></symbol>
+<symbol id="i-repost" viewBox="0 0 24 24" ><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24" ><path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91zm4.187 7.69c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"/></symbol>
+<symbol id="i-views" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-7M9.500 20V9M15 20v-5M20.500 20V4"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.500h12v17l-6-4.500-6 4.500z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.500M7.500 7.500 12 3l4.500 4.500M4 14v6h16v-6"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.500 5v4.200C7 9.200 3.500 13 3 19c2.500-3.700 5.700-5.200 10.500-5.200V18L21 11.500z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l7.500 8H15v7.500H9V12H4.500z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20l7.500-8H15V4.500H9V12H4.500z"/></symbol>
+<symbol id="i-comment" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500c5 0 9 3.500 9 8s-4 8-9 8c-1.100 0-2.200-.2-3.200-.5L4 20.500l1.200-3.700C3.800 15.400 3 13.500 3 11.500c0-4.500 4-8 9-8z"/></symbol>
+<symbol id="i-like" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10.500v9.500H3.500v-9.500zM7 11l4-7.500c1.500 0 2.500 1.100 2.200 2.600L12.600 9.500h5.900c1.400 0 2.400 1.300 2 2.600l-1.900 6.400c-.3.900-1.100 1.500-2 1.500H7"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.500 5 12.500 0 18M12 3c-5 5.500-5 12.500 0 18"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400l-1.200 1.200M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400l1.200-1.200"/></symbol>
+<symbol id="i-picture" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.500" width="18" height="15" rx="2.500"/><circle cx="8.500" cy="10" r="1.700"/><path d="m4 18 5.500-5 3.500 3 3-2.500 4.500 4"/></symbol>
+<symbol id="i-person" viewBox="0 0 24 24" ><circle cx="12" cy="8.500" r="4"/><path d="M4 21c.5-4.500 3.500-7 8-7s7.500 2.500 8 7z"/></symbol>
+<symbol id="i-ticks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 13 4 4L15 7M11 16l1.300 1L22 7"/></symbol>
+</defs></svg>
+<div class="hd"><div class="top"><a class="brand" href="/">Link Preview Check</a><nav aria-label="Link Preview Check"><a href="#agents">For your assistant</a><a href="#limits">Limits</a><a href="https://github.com/flisk-sh/link-preview">GitHub</a></nav></div></div>
+<main id="main" tabindex="-1">
+<section class="hero"><div class="wrap stage">
+<div class="ask">
+<h1>Paste a link. <span class="px">See the post.</span></h1>
+<p class="lede">This is how your link will look when someone shares it, and what to fix when it looks broken.</p>
 <form id="form" action="/" method="get">
 <label for="url">Page address</label>
 <div class="row">
-<input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="https://example.com/blog/post" required maxlength="2000">
-<button type="submit">Check</button>
+<input id="url" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="example.com/blog/post" required maxlength="2000">
+<button class="btn" type="submit">Check</button>
 </div>
 </form>
+<p class="try">Try <button type="button" data-try="github.com">github.com</button> <button type="button" data-try="flisk.sh">flisk.sh</button> <button type="button" data-try="example.com">example.com</button></p>
 <noscript><p>This form needs JavaScript. The JSON API works without it: <code>/api/check?url=example.com</code></p></noscript>
 <p id="status" role="status"></p>
+<div id="verdict" hidden>
+<h2 id="score" tabindex="-1"></h2>
+<p id="facts"></p>
+<p id="to-fixes"><a class="quiet" href="#fixes-heading">See what to fix</a></p>
+</div>
+<p class="note">You can also paste a post from X, Bluesky, Hacker News or Reddit, and get a card of it for your own page.</p>
+</div>
+<div class="shown">
+<h2 class="cap" id="shown-heading">Previews</h2>
+<ul id="previews" aria-labelledby="shown-heading"></ul>
 <div id="post" hidden>
 <iframe id="post-card" title="The post as a card"></iframe>
-<h2>Put it on your page</h2>
+<h3>Put it on your page</h3>
 <pre tabindex="0"><code id="post-tag"></code></pre>
-<button type="button" id="post-copy">Copy</button>
+<button class="quiet" type="button" id="post-copy">Copy</button>
 <p class="note">The card loads nothing from the network, and is one link to the post.</p>
 </div>
-<div id="result" hidden>
-<h2 id="score" tabindex="-1"></h2>
-<figure id="card">
-<div id="picture"></div>
-<figcaption><span id="host"></span><strong id="title"></strong><span id="description"></span></figcaption>
-</figure>
-<p class="note">An approximation of a card. Each app draws its own.</p>
-<h2>By platform</h2>
-<ul id="platforms"></ul>
-<h2 id="fixes-heading">Fixes</h2>
-<ul id="fixes"></ul>
+</div>
+</div></section>
+<section class="alt" id="result" hidden><div class="wrap">
+<h2 id="fixes-heading" tabindex="-1">What to fix</h2>
+<div class="duo">
+<ol id="fixes"></ol>
 <div id="paste">
-<h2>Tags to paste into &lt;head&gt;</h2>
+<h3>Paste into &lt;head&gt;</h3>
 <pre tabindex="0"><code id="tags"></code></pre>
-<button type="button" id="copy">Copy</button>
+<button class="quiet" type="button" id="copy">Copy</button>
 </div>
 </div>
-<h2>Use it from your assistant</h2>
-<p>Add this remote MCP server, no account or key:</p>
+</div></section>
+<section><div class="wrap duo">
+<div>
+<h2 id="agents">Ask your assistant</h2>
+<p>Add this remote MCP server. It needs no account or key.</p>
 <pre tabindex="0"><code>https://link-preview.flisk.si/mcp</code></pre>
 <p>Then ask: "Why does the link to example.com/pricing have no image in Slack?"</p>
-<h2>What it cannot tell</h2>
-<p>It reads the HTML a server sends, without JavaScript, as its own crawler. It cannot see what an app has cached, what a site serves only to that app, or how the card is finally drawn.</p>
+</div>
+<div>
+<h2 id="limits">What it cannot tell</h2>
+<p>The previews are our drawings of each app. The apps change their look, and some show a link differently on a phone.</p>
+<p>The check reads the HTML a server sends, without JavaScript, as its own crawler. It cannot see what an app has kept from an earlier visit, or what a site serves only to that app.</p>
+</div>
+</div></section>
 </main>
-<footer><a href="https://flisk.si/privacy/">Privacy</a>. <a href="https://github.com/flisk-sh/link-preview">Source (MIT)</a></footer>
+<footer><a href="https://flisk.si/privacy/">Privacy</a>. <a href="https://github.com/flisk-sh/link-preview">Source (MIT)</a>. The names and logos belong to their owners.</footer>
 </body>
 </html>

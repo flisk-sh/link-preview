@@ -52,6 +52,8 @@ export interface PlatformResult {
 	/** "unknown": nothing wrong was seen, but something could not be checked. */
 	status: "ok" | "warn" | "broken" | "unknown";
 	problems: string[];
+	/** True when the app is expected to show the page's picture. */
+	picture: boolean;
 }
 
 export interface Report {
@@ -218,6 +220,7 @@ function platforms(facts: Facts): PlatformResult[] {
 		const broken: string[] = [];
 		const warn: string[] = [];
 		const unknown: string[] = [];
+		let picture = false;
 		const is = (...names: Platform[]) => names.includes(platform);
 		if (unseen(facts.error))
 			unknown.push(`Not checked: ${facts.error} to this checker. ${platform} may be treated differently.`);
@@ -236,6 +239,7 @@ function platforms(facts: Facts): PlatformResult[] {
 				broken.push(`The image does not load: ${image.error ?? "unknown format"}.`);
 			else {
 				const { type, width, height, bytes, declared } = image;
+				const before = broken.length;
 				if (type === "svg") broken.push("SVG images are not shown.");
 				if (type === "avif") warn.push("AVIF images are often not shown.");
 				if (!/^https?:\/\//i.test(declared))
@@ -267,6 +271,7 @@ function platforms(facts: Facts): PlatformResult[] {
 					if (is("iMessage") && bytes > 10 * MB)
 						broken.push(`The image is ${size(bytes)}, over about 10 MB.`);
 				}
+				picture = broken.length === before;
 			}
 			if (is("X", "Discord") && image && meta["twitter:card"] !== "summary_large_image")
 				warn.push("Without twitter:card summary_large_image the image is not shown large.");
@@ -277,6 +282,7 @@ function platforms(facts: Facts): PlatformResult[] {
 			platform,
 			status: broken.length ? "broken" : warn.length ? "warn" : unknown.length ? "unknown" : "ok",
 			problems: [...broken, ...warn, ...unknown],
+			picture,
 		};
 	});
 }

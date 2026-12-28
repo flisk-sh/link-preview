@@ -8,6 +8,7 @@ import { SITE } from "./site";
 
 export const PAGE_MAX_BYTES = 1024 * 1024;
 export const IMAGE_MAX_BYTES = 256 * 1024;
+export const PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 
 /** An absolute http(s) address, or undefined. */
 function absolute(href: string, base: string): string | undefined {
@@ -99,6 +100,25 @@ export async function checkLinkPreview(
 		};
 	}
 	return score(facts);
+}
+
+/** The picture of a page's preview, whole, for the previews on our own page. Undefined when a browser should not be given it. */
+export async function readPicture(
+	url: string,
+	fetcher: Fetcher,
+): Promise<{ type: string; bytes: Uint8Array } | undefined> {
+	const response = await fetcher(url, {
+		userAgent: SITE.userAgent,
+		accept: "image/*",
+		binary: true,
+		maxBytes: PICTURE_MAX_BYTES,
+		maxRedirects: 4,
+		timeoutMs: 8000,
+	});
+	if (response.error || response.status !== 200 || response.truncated || !response.bytes) return undefined;
+	// The type comes from the bytes, never from the site. An SVG can hold a script, and no app shows one.
+	const type = sniffImage(response.bytes)?.type;
+	return type && type !== "svg" ? { type: `image/${type}`, bytes: response.bytes } : undefined;
 }
 
 /** The address a visitor means, or undefined. The result is also the cache key. */

@@ -1,67 +1,69 @@
-// Everything from the checked page goes in with textContent; there is no innerHTML here.
-const $ = (id) => document.getElementById(id);
-const el = (tag, text, className) => {
-	const node = document.createElement(tag);
-	if (text) node.textContent = text;
-	if (className) node.className = className;
-	return node;
-};
+// Everything from the checked page goes in as text; there is no innerHTML here.
+import { el, icon, NETWORKS } from "./previews.js";
 
-// The preview image is not loaded by itself: that would send the visitor's browser to whatever site was typed.
-// A click loads it, over https only, with no referrer.
-function picture(image, unread) {
-	const box = $("picture");
-	box.className = "";
-	box.replaceChildren();
-	if (!image) return box.append(el("span", unread ? "Not checked" : "No image"));
-	const facts = [
-		image.type?.toUpperCase(),
-		image.width && `${image.width}x${image.height}`,
-		image.bytes && `${Math.round(image.bytes / 1024)} KB`,
-	].filter(Boolean);
-	box.append(el("span", image.error ? `Image problem: ${image.error}` : facts.join(", ")));
-	if (image.error || !image.url?.startsWith("https://")) return;
-	const button = el("button", `Load the image from ${new URL(image.url).host}`);
-	button.type = "button";
-	button.addEventListener("click", () => {
-		const img = el("img");
-		img.alt = "Preview image of the checked page";
-		img.referrerPolicy = "no-referrer";
-		img.addEventListener("error", () => {
-			box.className = "";
-			box.replaceChildren(el("span", "Your browser could not load the image. The site may block other sites from showing it."));
-		});
-		img.src = image.url;
-		box.className = "loaded";
-		box.replaceChildren(img);
-	});
-	box.append(button);
+const $ = (id) => document.getElementById(id);
+const LABEL = { ok: "Looks good", warn: "Could be better", broken: "Broken", unknown: "Not checked" };
+
+/** What the page gives every network: undefined (placeholders) when nothing was read. */
+function given(report) {
+	if (!report?.scored) return undefined;
+	const { preview, error, finalUrl } = report;
+	const url = new URL(finalUrl);
+	return {
+		title: error ? undefined : preview.title,
+		desc: preview.description,
+		site: preview.siteName,
+		host: url.host.replace(/^www\./, ""),
+		url: url.href,
+		color: preview.themeColor,
+		large: preview.twitterCard === "summary_large_image",
+	};
+}
+
+/** Draws every preview: placeholders without a report, and moving ones while a check runs. */
+function draw(report, waiting = false) {
+	const page = given(report);
+	const image = report?.preview.image;
+	const shows = page && !report.error && image?.url && !image.error && image.type !== "svg";
+	// The picture comes through this site, so that the visitor's browser never asks the checked site for anything.
+	const src = `/api/image?url=${encodeURIComponent(report?.url ?? "")}`;
+	$("previews").replaceChildren(
+		...NETWORKS.map(([id, name, network, color, tip]) => {
+			const said = report?.platforms.find((p) => p.platform === name);
+			const pic = shows && said?.picture !== false ? src : undefined;
+			const logo = icon(id);
+			if (color) logo.style.color = color;
+			const shot = el("div", `shot ${id}${waiting ? " wait" : ""}`, ...network(page && { ...page, pic }));
+			if (!page) shot.setAttribute("aria-hidden", "true");
+			const problems = [...(said?.problems ?? []), ...(tip && (!report || (page && (id !== "linkedin" || pic))) ? [tip] : [])];
+			return el("li", "",
+				el("div", "lab", logo, el("h3", "", name), said ? el("span", `st ${said.status}`, LABEL[said.status]) : ""),
+				shot,
+				problems.length ? el("ul", "why", ...problems.map((p) => el("li", "", p))) : "");
+		}),
+	);
+}
+
+function facts(image, report) {
+	if (!image) return report.scored && !report.error && !report.note ? "The page names no picture." : "";
+	if (image.error) return `Picture: ${image.error}.`;
+	return `Picture: ${[image.type?.toUpperCase(), image.width && `${image.width}x${image.height}`, image.bytes && `${Math.round(image.bytes / 1024)} KB`].filter(Boolean).join(", ")}.`;
 }
 
 function show(report) {
-	const { preview } = report;
-	$("score").textContent = report.scored ? `Score: ${report.score} / 100` : "Not scored";
-	$("status").textContent = report.note ?? report.error ?? "";
-	picture(preview.image, !report.scored || report.note);
-	$("host").textContent = new URL(report.finalUrl).host;
-	$("title").textContent = preview.title ?? (report.scored ? "(no title)" : "(not read)");
-	$("description").textContent = preview.description ?? "";
-	$("platforms").replaceChildren(
-		...report.platforms.map((p) => {
-			const item = el("li");
-			const label = { ok: "OK", warn: "Could be better", broken: "Broken", unknown: "Not checked" }[p.status];
-			item.append(el("strong", `${p.platform}: `), el("span", label, p.status), ` ${p.problems.join(" ")}`);
-			return item;
-		}),
-	);
-	const failed = report.scored ? report.checks.filter((c) => c.points < c.max) : [];
-	$("fixes-heading").hidden = !failed.length;
-	$("fixes").replaceChildren(...failed.map((c) => el("li", `${c.problem} ${c.fix} (+${c.max - c.points})`)));
+	draw(report);
+	const said = report.note ?? report.error ?? "";
+	$("status").textContent = said && `${said[0].toUpperCase()}${said.slice(1).replace(/\.$/, "")}.`;
+	$("score").replaceChildren(...(report.scored ? [el("b", "", String(report.score)), " of 100"] : ["Not scored"]));
+	$("facts").textContent = facts(report.preview.image, report);
+	const failed = report.scored ? report.checks.filter((c) => c.points < c.max).sort((a, b) => b.max - b.points - (a.max - a.points)) : [];
+	$("fixes").replaceChildren(...failed.map((c) => el("li", "", c.problem, el("span", "", c.fix), el("b", "", `+${c.max - c.points}`))));
 	$("paste").hidden = !report.tags.length;
 	$("tags").textContent = report.tags.join("\n");
 	$("copy").textContent = "Copy";
-	$("result").hidden = false;
-	$("score").focus();
+	$("to-fixes").hidden = $("result").hidden = !failed.length;
+	$("verdict").hidden = false;
+	$("score").focus({ preventScroll: true });
 }
 
 // The address of one post gets its card instead of a check: nobody can change the tags of someone else's post.
@@ -74,6 +76,8 @@ async function showPost(address) {
 	if (!response.ok) throw new Error(body.error);
 	const frame = $("post-card");
 	$("post").hidden = false;
+	$("previews").hidden = true;
+	$("shown-heading").textContent = "The post";
 	await new Promise((done) => {
 		frame.onload = done;
 		frame.src = `${src}&format=card`;
@@ -91,33 +95,38 @@ async function showPost(address) {
 }
 
 async function run(address) {
-	const button = $("form").querySelector("button");
-	button.disabled = true;
-	$("result").hidden = true;
-	$("post").hidden = true;
+	const buttons = document.querySelectorAll(".btn, .try button");
+	for (const b of buttons) b.disabled = true;
+	for (const id of ["verdict", "result", "post"]) $(id).hidden = true;
+	$("previews").hidden = false;
+	$("shown-heading").textContent = "Previews";
 	$("status").textContent = "Checking...";
+	draw(undefined, true);
 	try {
-		if (POST.test(address)) {
-			await showPost(address);
-			button.disabled = false;
-			return;
+		if (POST.test(address)) await showPost(address);
+		else {
+			const response = await fetch(`/api/check?url=${encodeURIComponent(address)}`);
+			const body = await response.json();
+			if (!response.ok) throw new Error(body.error);
+			show(body);
 		}
-		const response = await fetch(`/api/check?url=${encodeURIComponent(address)}`);
-		const body = await response.json();
-		if (!response.ok) throw new Error(body.error);
-		show(body);
 	} catch (error) {
+		draw();
 		$("status").textContent = error.message || "The check failed.";
 	}
-	button.disabled = false;
+	for (const b of buttons) b.disabled = false;
 }
 
-$("form").addEventListener("submit", (event) => {
-	event.preventDefault();
-	const address = $("url").value.trim();
+function ask(address) {
+	$("url").value = address;
 	history.replaceState(null, "", `?url=${encodeURIComponent(address)}`);
 	run(address);
+}
+$("form").addEventListener("submit", (event) => {
+	event.preventDefault();
+	ask($("url").value.trim());
 });
+for (const button of document.querySelectorAll("[data-try]")) button.addEventListener("click", () => ask(button.dataset.try));
 for (const [button, from] of [["copy", "tags"], ["post-copy", "post-tag"]])
 	$(button).addEventListener("click", async () => {
 		await navigator.clipboard.writeText($(from).textContent);
@@ -125,7 +134,5 @@ for (const [button, from] of [["copy", "tags"], ["post-copy", "post-tag"]])
 	});
 
 const asked = new URLSearchParams(location.search).get("url");
-if (asked) {
-	$("url").value = asked;
-	run(asked);
-}
+if (asked) ask(asked);
+else draw();
