@@ -64,12 +64,44 @@ function show(report) {
 	$("score").focus();
 }
 
+// The address of one post gets its card instead of a check: nobody can change the tags of someone else's post.
+const POST = /^(https?:\/\/)?((www|mobile)\.)?((x|twitter)\.com\/\w+\/status\/\d|bsky\.app\/profile\/[^/]+\/post\/|news\.ycombinator\.com\/item\?|((old|new|np)\.)?reddit\.com\/r\/\w+\/comments\/)/i;
+
+async function showPost(address) {
+	const src = `/api/post?url=${encodeURIComponent(address)}`;
+	const response = await fetch(src);
+	const body = await response.json();
+	if (!response.ok) throw new Error(body.error);
+	const frame = $("post-card");
+	$("post").hidden = false;
+	await new Promise((done) => {
+		frame.onload = done;
+		frame.src = `${src}&format=card`;
+	});
+	const fit = () => {
+		frame.style.height = "0";
+		frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`;
+	};
+	fit();
+	window.onresize = fit;
+	$("status").textContent = "";
+	$("post-tag").textContent =
+		`<iframe src="${location.origin}/api/post?url=${encodeURIComponent(body.url)}&amp;format=card" title="A post by ${body.author.replace(/[&"<>]/g, "")}" width="100%" height="${frame.offsetHeight + 40}" style="border:0;max-width:614px" loading="lazy"></iframe>`;
+	$("post-copy").textContent = "Copy";
+}
+
 async function run(address) {
 	const button = $("form").querySelector("button");
 	button.disabled = true;
 	$("result").hidden = true;
+	$("post").hidden = true;
 	$("status").textContent = "Checking...";
 	try {
+		if (POST.test(address)) {
+			await showPost(address);
+			button.disabled = false;
+			return;
+		}
 		const response = await fetch(`/api/check?url=${encodeURIComponent(address)}`);
 		const body = await response.json();
 		if (!response.ok) throw new Error(body.error);
@@ -86,10 +118,11 @@ $("form").addEventListener("submit", (event) => {
 	history.replaceState(null, "", `?url=${encodeURIComponent(address)}`);
 	run(address);
 });
-$("copy").addEventListener("click", async () => {
-	await navigator.clipboard.writeText($("tags").textContent);
-	$("copy").textContent = "Copied";
-});
+for (const [button, from] of [["copy", "tags"], ["post-copy", "post-tag"]])
+	$(button).addEventListener("click", async () => {
+		await navigator.clipboard.writeText($(from).textContent);
+		$(button).textContent = "Copied";
+	});
 
 const asked = new URLSearchParams(location.search).get("url");
 if (asked) {

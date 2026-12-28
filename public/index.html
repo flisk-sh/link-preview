@@ -26,6 +26,7 @@
 <main>
 <h1>Link Preview Check</h1>
 <p>Why does a shared link look broken on Slack, X, LinkedIn, Facebook, WhatsApp, Discord or iMessage? Paste its address.</p>
+<p>Or paste a post from X, Bluesky, Hacker News or Reddit, and get a card of it for your own page.</p>
 <form id="form" action="/" method="get">
 <label for="url">Page address</label>
 <div class="row">
@@ -35,6 +36,13 @@
 </form>
 <noscript><p>This form needs JavaScript. The JSON API works without it: <code>/api/check?url=example.com</code></p></noscript>
 <p id="status" role="status"></p>
+<div id="post" hidden>
+<iframe id="post-card" title="The post as a card"></iframe>
+<h2>Put it on your page</h2>
+<pre tabindex="0"><code id="post-tag"></code></pre>
+<button type="button" id="post-copy">Copy</button>
+<p class="note">The card loads nothing from the network, and is one link to the post.</p>
+</div>
 <div id="result" hidden>
 <h2 id="score" tabindex="-1"></h2>
 <figure id="card">

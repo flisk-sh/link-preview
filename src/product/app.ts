@@ -1,5 +1,5 @@
-// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, one route for a post on X or
-// Bluesky, and the count of tool calls.
+// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, one route for a post on X,
+// Bluesky, Hacker News or Reddit, and the count of tool calls.
 import { createChecker, type SharedCache } from "../core/checker";
 import { type App, json, SECURITY_HEADERS } from "../core/http";
 import type { Fetcher } from "../core/net";
@@ -10,7 +10,7 @@ import { SITE } from "./site";
 
 const BAD_URL = "Give a public web address in url, for example example.com/blog/post.";
 
-const BAD_POST = "Give the address of one post on X or Bluesky in url, for example https://x.com/jack/status/20.";
+const BAD_POST = "Give the address of one post on X, Bluesky, Hacker News or Reddit in url, for example https://x.com/jack/status/20.";
 
 /** The card may stand in a frame on any site: it is one link, with nothing to press by mistake. */
 const { "x-frame-options": _, ...FRAMED } = SECURITY_HEADERS;
@@ -100,7 +100,7 @@ export function createApp(deps: {
 							"retry-after": String(report.retryAfter),
 						});
 			},
-			// A post on X or Bluesky as facts, or with format=card as a page for an iframe (docs/adr/0001).
+			// A post on X, Bluesky, Hacker News or Reddit as facts, or with format=card as a page for an iframe (docs/adr/0001).
 			"/api/post": async (request, ip) => {
 				const url = postTarget(request.searchParams.get("url"));
 				if (!url) return json({ error: BAD_POST }, 400);
