@@ -1,9 +1,11 @@
-// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, one route for a post on X,
+// Link Preview Check on the reusable parts: one MCP tool and one API route around checkLinkPreview, one for the picture of a checked
+// page, one route for a post on X,
 // Bluesky, Hacker News or Reddit, and the count of tool calls.
 import { createChecker, type SharedCache } from "../core/checker";
+import { RateLimiter, rateKey, Slots } from "../core/guard";
 import { type App, json, SECURITY_HEADERS } from "../core/http";
 import type { Fetcher } from "../core/net";
-import { checkLinkPreview, target } from "./check";
+import { checkLinkPreview, readPicture, target } from "./check";
 import { cardPage, postTarget, readPost } from "./post";
 import { reportText } from "./report";
 import { SITE } from "./site";
@@ -68,6 +70,8 @@ export function createApp(deps: {
 		cache: deps.cache,
 		dayWait: deps.dayWait,
 	});
+	const pictures = new RateLimiter(120, 3600_000);
+	const pictureSlots = new Slots(4);
 	return {
 		mcp: (ip) => ({
 			info: { name: SITE.id, title: `${SITE.name} MCP`, version: SITE.version },
@@ -99,6 +103,38 @@ export function createApp(deps: {
 					: json({ error: report.error }, report.status, {
 							"retry-after": String(report.retryAfter),
 						});
+			},
+			// The picture of a checked page, so that our previews show it without sending the visitor's browser to that site.
+			// It takes the page, not a picture's address: only what a page names as its preview comes through here (docs/adr/0002).
+			"/api/image": async (request, ip) => {
+				const url = target(request.searchParams.get("url"));
+				if (!url) return json({ error: BAD_URL }, 400);
+				const key = new Request(`https://cache.invalid/v1/image?key=${encodeURIComponent(url)}`);
+				const kept = await deps.cache?.match(key).catch(() => undefined);
+				if (kept) return kept;
+				const report = await check(url, ip);
+				if (!("score" in report))
+					return json({ error: report.error }, report.status, { "retry-after": String(report.retryAfter) });
+				const image = report.preview.image;
+				if (!image?.url || image.error) return json({ error: "This page has no picture that can be shown." }, 404);
+				const wait = pictures.hit(rateKey(ip));
+				if (wait)
+					return json({ error: `Too many pictures. Try again in ${wait} seconds.` }, 429, { "retry-after": String(wait) });
+				const address = image.url;
+				const answer = await pictureSlots.run(async () => ({ picture: await readPicture(address, deps.fetcher) }));
+				if (!answer) return json({ error: "Busy. Try again in a few seconds." }, 503, { "retry-after": "5" });
+				if (!answer.picture) return json({ error: "This page has no picture that can be shown." }, 404);
+				const response = new Response(answer.picture.bytes as Uint8Array<ArrayBuffer>, {
+					headers: {
+						...SECURITY_HEADERS,
+						"content-type": answer.picture.type,
+						// Other sites cannot use this as their picture host.
+						"cross-origin-resource-policy": "same-origin",
+						"cache-control": "public, max-age=600",
+					},
+				});
+				await deps.cache?.put(key, response.clone()).catch(() => {});
+				return response;
 			},
 			// A post on X, Bluesky, Hacker News or Reddit as facts, or with format=card as a page for an iframe (docs/adr/0001).
 			"/api/post": async (request, ip) => {

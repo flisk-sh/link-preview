@@ -116,6 +116,129 @@
 				}
 			}
 		},
+		"/api/image": {
+			"get": {
+				"operationId": "previewPicture",
+				"summary": "The preview picture of one page",
+				"description": "The picture a page names for its preview, of at most 5 MB. It is made for the previews on our own page: other sites cannot show it from this address. One address may ask for 120 new pictures an hour.",
+				"parameters": [
+					{
+						"name": "url",
+						"in": "query",
+						"required": true,
+						"description": "A public page, with or without https://.",
+						"schema": {
+							"type": "string",
+							"maxLength": 2000
+						},
+						"example": "example.com/blog/post"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The picture.",
+						"content": {
+							"image/png": {
+								"schema": {
+									"type": "string",
+									"format": "binary"
+								}
+							},
+							"image/jpeg": {
+								"schema": {
+									"type": "string",
+									"format": "binary"
+								}
+							},
+							"image/gif": {
+								"schema": {
+									"type": "string",
+									"format": "binary"
+								}
+							},
+							"image/webp": {
+								"schema": {
+									"type": "string",
+									"format": "binary"
+								}
+							},
+							"image/avif": {
+								"schema": {
+									"type": "string",
+									"format": "binary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The address is missing, is not a web address or is not public.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The page names no picture, or it cannot be shown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many new checks: from your address in this hour, or from everybody together today.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Something broke on our side.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Too many checks at this moment.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/count": {
 			"get": {
 				"operationId": "countToolCalls",
@@ -499,12 +622,17 @@
 						"items": {
 							"type": "string"
 						}
+					},
+					"picture": {
+						"type": "boolean",
+						"description": "true when the app is expected to show the page's picture."
 					}
 				},
 				"required": [
 					"platform",
 					"status",
-					"problems"
+					"problems",
+					"picture"
 				],
 				"additionalProperties": false
 			},
