@@ -1,20 +1,28 @@
-// One public post from X or Bluesky, as facts and as a card (docs/adr/0001). Both networks answer oEmbed without a key, and
-// both put the text in the first <p> and the date in the last link of the HTML they return. Only that is read: their HTML
-// and scripts never reach a visitor. The photo, the check and the counts are extras from the address each network's own embed
-// uses. When that one is silent, the card is drawn without them.
+// One public post from X, Bluesky, Hacker News or Reddit, as facts and as a card (docs/adr/0001). Each is read from an address
+// the network publishes for this, without a key: oEmbed, Bluesky's public API and Hacker News' API. Of oEmbed only the text is
+// read: their HTML and scripts never reach a visitor.
 import type { Fetcher } from "../core/net";
 import { SITE } from "./site";
 
+export type Network = "x" | "bluesky" | "hackernews" | "reddit";
+
 export interface Post {
 	url: string;
-	network: "x" | "bluesky";
+	network: Network;
 	author: string;
 	handle: string;
 	authorUrl: string;
+	/** Hacker News stories and Reddit posts. */
+	title?: string;
+	/** What a Hacker News story links to. */
+	link?: string;
+	/** The subreddit. */
+	community?: string;
+	/** Empty for a story that is only a link, and for Reddit, which gives only the title. */
 	text: string;
 	/** YYYY-MM-DD, when the network gave a date that can be read. */
 	date?: string;
-	/** Extras: not there when the network did not give them. X gives no reposts. */
+	/** From here on: not there when the network did not give them, never 0 instead. */
 	avatar?: string;
 	verified?: true;
 	replies?: number;
@@ -23,19 +31,21 @@ export interface Post {
 }
 
 /** `missing` is an answer (deleted, private, never there) and is cached; a network that does not answer throws. */
-export type PostAnswer = (Post & { photo?: string }) | { missing: string };
-
-type Extras = Pick<Post, "avatar" | "verified" | "replies" | "reposts" | "likes"> & {
+export type PostAnswer = (Post & {
 	/** The profile picture itself, as a data: address, so that the card loads nothing. */
 	photo?: string;
-};
+}) | { missing: string };
+
+type Extras = Pick<Post, "avatar" | "verified" | "replies" | "reposts" | "likes"> & { photo?: string };
 
 const NETWORKS = {
 	x: { name: "X", oembed: "https://publish.x.com/oembed?omit_script=1&dnt=true&url=", profile: "https://x.com/" },
 	bluesky: { name: "Bluesky", oembed: "https://embed.bsky.app/oembed?url=", profile: "https://bsky.app/profile/" },
+	reddit: { name: "Reddit", oembed: "https://www.reddit.com/oembed?url=", profile: "https://www.reddit.com/user/" },
+	hackernews: { name: "Hacker News", oembed: "", profile: "https://news.ycombinator.com/user?id=" },
 };
 
-/** The one address of a post, without tracking parameters, or undefined when it is not a post on X or Bluesky. */
+/** The one address of a post, without tracking parameters, or undefined when it is not a post on a network we read. */
 export function postTarget(input: unknown): string | undefined {
 	if (typeof input !== "string" || input.length > 500) return undefined;
 	let url: URL;
@@ -53,8 +63,19 @@ export function postTarget(input: unknown): string | undefined {
 		const m = /^\/profile\/([a-zA-Z0-9.:-]{3,253})\/post\/([a-z0-9]{1,20})\/?$/.exec(url.pathname);
 		return m ? `https://bsky.app/profile/${m[1]}/post/${m[2]}` : undefined;
 	}
+	if (host === "news.ycombinator.com") {
+		const id = url.pathname === "/item" && /^\d{1,12}$/.exec(url.searchParams.get("id") ?? "");
+		return id ? `https://news.ycombinator.com/item?id=${id[0]}` : undefined;
+	}
+	if (/^((old|new|np)\.)?reddit\.com$/.test(host)) {
+		const m = /^\/r\/(\w{2,30})\/comments\/([a-z0-9]{1,12})(?:\/([^/]{1,200})(?:\/([a-z0-9]{1,12}))?)?\/?$/.exec(url.pathname);
+		return m ? `https://www.reddit.com/r/${m[1]}/comments/${m[2]}/${m[3] ? `${m[3]}/` : ""}${m[4] ? `${m[4]}/` : ""}` : undefined;
+	}
 	return undefined;
 }
+
+const networkOf = (url: string): Network =>
+	url.startsWith("https://x.com/") ? "x" : url.startsWith("https://bsky.app/") ? "bluesky" : url.startsWith("https://www.reddit.com/") ? "reddit" : "hackernews";
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mdash: "—" };
 
@@ -62,6 +83,7 @@ const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', a
 function plain(html: string): string {
 	return html
 		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<p>/gi, "\n\n")
 		.split("<").map((part, i) => (!i ? part : /^[\s\d=-]/.test(part) ? "<" + part : part.slice(part.indexOf(">") + 1))).join("")
 		.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(\w{2,6}));/gi, (all, dec, hex, name) => {
 			if (name) return NAMED[name.toLowerCase()] ?? all;
@@ -86,62 +108,80 @@ function day(text: string): string | undefined {
 		: undefined;
 }
 
-/** The address X's own embed reads. Not documented; the token is worked out the way its script does it. */
-const xExtras = (id: string) =>
-	`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "")}`;
-
-/** Only these two places hold profile pictures. The small size of each is asked for. */
-function avatarOf(value: unknown): string | undefined {
-	if (typeof value !== "string" || value.length > 300) return undefined;
-	if (/^https:\/\/pbs\.twimg\.com\/profile_images\/[\w./-]+$/.test(value)) return value.replace(/_normal(?=\.\w+$)/, "_bigger");
-	if (/^https:\/\/cdn\.bsky\.app\/img\/avatar(_thumbnail)?\/plain\/[\w:.%-]+\/[\w@.-]+$/.test(value)) return value.replace("/img/avatar/", "/img/avatar_thumbnail/");
-	return undefined;
-}
-
 const count = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined);
+/** Without the fields that are undefined. */
+const clean = <T extends object>(value: T): T => JSON.parse(JSON.stringify(value));
 
-/** Never throws: a post without its extras is still a post. */
-async function readExtras(url: string, network: Post["network"], fetcher: Fetcher): Promise<Extras> {
+/**
+ * The photo, the check and the counts. Only Bluesky publishes them; X's embed address answers 403 and its robots.txt asks
+ * programs to stay away. Never throws: a post without them is still a post.
+ */
+async function blueskyExtras(url: string, fetcher: Fetcher): Promise<Extras> {
 	try {
-		const [, , , a, b, c, d] = url.split("/");
-		const [who, id] = network === "x" ? [a, c] : [b, d];
+		const [, , , , who, , id] = url.split("/");
 		const res = await fetcher(
-			network === "x"
-				? xExtras(id)
-				: `https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?depth=0&parentHeight=0&uri=${encodeURIComponent(`at://${who}/app.bsky.feed.post/${id}`)}`,
+			`https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?depth=0&parentHeight=0&uri=${encodeURIComponent(`at://${who}/app.bsky.feed.post/${id}`)}`,
 			{ userAgent: SITE.userAgent, accept: "application/json", maxBytes: 256 * 1024, maxRedirects: 1, timeoutMs: 4000 },
 		);
 		if (res.error || res.status !== 200) return {};
-		const data = JSON.parse(res.body);
-		const post = network === "x" ? data : data.thread?.post;
-		const user = network === "x" ? post?.user : post?.author;
-		if (!post || !user) return {};
-		const avatar = avatarOf(network === "x" ? user.profile_image_url_https : user.avatar);
-		const badge = user.verification;
-		const verified = network === "x" ? user.is_blue_verified === true || user.verified === true : badge?.verifiedStatus === "valid" || badge?.trustedVerifierStatus === "valid";
+		const post = JSON.parse(res.body).thread?.post;
+		if (!post?.author) return {};
+		const { avatar: picture, verification: badge } = post.author;
+		// Only its own picture host, and the small size.
+		const avatar =
+			typeof picture === "string" && picture.length <= 300 && /^https:\/\/cdn\.bsky\.app\/img\/avatar(_thumbnail)?\/plain\/[\w:.%-]+\/[\w@.-]+$/.test(picture)
+				? picture.replace("/img/avatar/", "/img/avatar_thumbnail/")
+				: undefined;
 		const found: Extras = {
 			avatar,
-			verified: verified || undefined,
-			replies: count(network === "x" ? post.conversation_count : post.replyCount),
+			verified: badge?.verifiedStatus === "valid" || badge?.trustedVerifierStatus === "valid" || undefined,
+			replies: count(post.replyCount),
 			reposts: count(post.repostCount),
-			likes: count(network === "x" ? post.favorite_count : post.likeCount),
+			likes: count(post.likeCount),
 		};
 		if (avatar) {
-			const picture = await fetcher(avatar, { userAgent: SITE.userAgent, accept: "image/*", binary: true, maxBytes: 64 * 1024, maxRedirects: 1, timeoutMs: 3000 });
-			const type = /^image\/(?:jpeg|png|webp)(?=;|$)/.exec(picture.headers["content-type"] ?? "")?.[0];
-			if (!picture.error && picture.status === 200 && type && picture.bytes?.length && !picture.truncated)
-				found.photo = `data:${type};base64,${Buffer.from(picture.bytes).toString("base64")}`;
+			const file = await fetcher(avatar, { userAgent: SITE.userAgent, accept: "image/*", binary: true, maxBytes: 64 * 1024, maxRedirects: 1, timeoutMs: 3000 });
+			const type = /^image\/(?:jpeg|png|webp)(?=;|$)/.exec(file.headers["content-type"] ?? "")?.[0];
+			if (!file.error && file.status === 200 && type && file.bytes?.length && !file.truncated)
+				found.photo = `data:${type};base64,${Buffer.from(file.bytes).toString("base64")}`;
 		}
-		return JSON.parse(JSON.stringify(found));
+		return clean(found);
 	} catch {
 		return {};
 	}
 }
 
+const gone = (name: string) => ({ missing: `${name} does not show this post: it is deleted, private or was never there.` });
+
+/** https://github.com/HackerNews/API */
+async function readHackerNews(url: string, fetcher: Fetcher): Promise<PostAnswer> {
+	const { name, profile } = NETWORKS.hackernews;
+	const id = new URL(url).searchParams.get("id");
+	const res = await fetcher(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { userAgent: SITE.userAgent, accept: "application/json", maxBytes: 512 * 1024, maxRedirects: 1, timeoutMs: 6000 });
+	if (res.error || res.status !== 200) throw new Error(`${name}: ${res.error ?? `HTTP ${res.status}`}`);
+	const item = JSON.parse(res.body);
+	if (!item || item.deleted || item.dead || typeof item.by !== "string") return gone(name);
+	const title = string(item.title, 300);
+	return clean({
+		url,
+		network: "hackernews" as const,
+		author: string(item.by, 60),
+		handle: string(item.by, 60),
+		authorUrl: profile + encodeURIComponent(item.by),
+		title: title || undefined,
+		link: typeof item.url === "string" && item.url.length <= 2000 && /^https?:\/\//i.test(item.url) ? item.url : undefined,
+		text: typeof item.text === "string" ? plain(item.text).slice(0, 5000) : "",
+		date: Number.isSafeInteger(item.time) ? new Date(item.time * 1000).toISOString().slice(0, 10) : undefined,
+		replies: count(item.descendants),
+		likes: count(item.score),
+	});
+}
+
 export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswer> {
-	const network = url.startsWith("https://x.com/") ? "x" : "bluesky";
+	const network = networkOf(url);
+	if (network === "hackernews") return readHackerNews(url, fetcher);
 	const { name, oembed, profile } = NETWORKS[network];
-	const extras = readExtras(url, network, fetcher);
+	const extras = network === "bluesky" ? blueskyExtras(url, fetcher) : undefined;
 	const res = await fetcher(oembed + encodeURIComponent(url), {
 		userAgent: SITE.userAgent,
 		accept: "application/json",
@@ -149,11 +189,18 @@ export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswe
 		maxRedirects: 2,
 		timeoutMs: 6000,
 	});
-	if (!res.error && [400, 401, 403, 404, 410].includes(res.status))
-		return { missing: `${name} does not show this post: it is deleted, private or was never there.` };
+	// Reddit answers 403 to programs it does not want, which says nothing about the post.
+	if (!res.error && (network === "reddit" ? [404] : [400, 401, 403, 404, 410]).includes(res.status))
+		return gone(name);
 	if (res.error || res.status !== 200) throw new Error(`${name} oEmbed: ${res.error ?? `HTTP ${res.status}`}`);
 	const data = JSON.parse(res.body) as Record<string, unknown>;
 	const html = typeof data.html === "string" ? data.html : "";
+	if (network === "reddit") {
+		const title = string(data.title, 300);
+		const who = string(data.author_name, 60).replace(/^\/?u\//, "");
+		if (!title) throw new Error("Reddit oEmbed: no title in the answer");
+		return clean({ url, network, author: who || "[deleted]", handle: who, authorUrl: who ? `${profile}${encodeURIComponent(who)}/` : url, title, community: url.split("/")[4], text: "" });
+	}
 	const body = /<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(html);
 	if (!body) throw new Error(`${name} oEmbed: no text in the answer`);
 	const handle = string(data.author_url, 300).replace(/\/+$/, "").split("/").pop()?.replace(/^@/, "") || url.split("/")[network === "x" ? 3 : 4];
@@ -173,9 +220,11 @@ export async function readPost(url: string, fetcher: Fetcher): Promise<PostAnswe
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const MARKS = {
+const MARKS: Record<Network, string> = {
 	x: '<path d="M18.2 2.2h3.4l-7.4 8.5L23 22.2h-6.8l-5.3-7-6.1 7H1.4l7.9-9.1L1 2.2h7l4.8 6.4 5.4-6.4Zm-1.2 18h1.9L7 4.1H5l12 16.1Z"/>',
 	bluesky: '<path d="M5.8 3.6C8.3 5.5 11 9.3 12 11.3c1-2 3.7-5.8 6.200-7.700 1.800-1.400 4.800-2.400 4.800 1 0 .7-.4 5.700-.6 6.500-.8 2.800-3.600 3.500-6.100 3.100 4.400.7 5.500 3.200 3.100 5.700-4.600 4.700-6.600-1.200-7.100-2.700-.1-.3-.1-.4-.3-.4s-.2.1-.3.4c-.5 1.500-2.500 7.400-7.100 2.700-2.400-2.500-1.300-5 3.100-5.700-2.500.4-5.300-.3-6.100-3.100C1.400 10.300 1 5.300 1 4.600c0-3.400 3-2.400 4.800-1Z"/>',
+	hackernews: '<path d="M0 0h24v24H0z" fill="#f60"/><path d="M6.5 4.500h2.300l3.200 6.200 3.200-6.200h2.300l-4.500 8.300v6.700h-2v-6.700z" fill="#fff"/>',
+	reddit: '<path d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z"/>',
 };
 
 /** Links, @names and #tags get the link colour. The whole card is one link, so they are not links of their own. */
@@ -195,13 +244,33 @@ const COUNTS = [
 const short = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const icon = (path: string, more = 'aria-hidden="true"') => `<svg viewBox="0 0 24 24" ${more}><path d="${path}"/></svg>`;
 
+const written = (date: string) => `<time datetime="${date}">${new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</time>`;
+const several = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A story as in Hacker News' own list: the orange bar, the title with its site, the grey line under it. */
+function hackerNewsCard(post: Post): string {
+	const site = post.link ? new URL(post.link).hostname.replace(/^www\./, "") : "";
+	const line = [
+		post.likes === undefined ? "" : several(post.likes, "point"),
+		`${post.likes === undefined ? "" : "by "}<b>${esc(post.author)}</b>`,
+		post.date ? `on ${written(post.date)}` : "",
+		post.replies === undefined ? "" : `| ${several(post.replies, "comment")}`,
+	].filter(Boolean).join(" ");
+	return `<a class="card hackernews" href="${esc(post.url)}" target="_blank" rel="noopener noreferrer"><div class="bar"><svg viewBox="0 0 24 24" aria-hidden="true">${MARKS.hackernews}</svg><b>Hacker News</b></div><div class="item">${post.title ? `<p class="title"><i aria-hidden="true">▲</i> ${esc(post.title)}${site && ` <small>(${esc(site)})</small>`}</p>` : ""}<p class="sub">${line}</p>${post.text && `<p class="text">${esc(post.text)}</p>`}</div></a>`;
+}
+
+/** Reddit's open address gives the title, the author and the subreddit; the votes and the text stay on Reddit. */
+function redditCard(post: Post): string {
+	return `<a class="card reddit" href="${esc(post.url)}" target="_blank" rel="noopener noreferrer"><div class="head"><svg class="face" viewBox="0 0 24 24" role="img" aria-label="Reddit">${MARKS.reddit}</svg><div class="who"><b>r/${esc(post.community ?? "")}</b><span>${post.handle ? `u/${esc(post.handle)}` : esc(post.author)}</span></div></div><p class="title">${esc(post.title ?? "")}</p><p class="more">Open on Reddit</p></a>`;
+}
+
 function postCard(post: Post & { photo?: string }): string {
+	if (post.network === "hackernews") return hackerNewsCard(post);
+	if (post.network === "reddit") return redditCard(post);
 	const { name } = NETWORKS[post.network];
 	const face = post.photo ? `<img class="face" src="${esc(post.photo)}" alt="">` : `<i class="face" aria-hidden="true">${esc([...post.author][0].toUpperCase())}</i>`;
 	const check = post.verified ? icon(CHECK, 'class="check" role="img" aria-label="Verified account"') : "";
-	const date = post.date
-		? `<span class="dot">·</span><time datetime="${post.date}">${new Date(`${post.date}T00:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</time>`
-		: "";
+	const date = post.date ? `<span class="dot">·</span>${written(post.date)}` : "";
 	const counts = COUNTS.flatMap(([key, path]) => {
 		const n = post[key];
 		return n === undefined ? [] : [`<span class="n" role="img" aria-label="${n} ${n === 1 ? (key === "replies" ? "reply" : key.slice(0, -1)) : key}">${icon(path)}${short(n)}</span>`];
@@ -219,9 +288,12 @@ body{margin:0;padding:8px;font:15px/20px -apple-system,BlinkMacSystemFont,"Segoe
 .card{display:flex;gap:8px;box-sizing:border-box;max-width:598px;margin:auto;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);text-decoration:none}
 a.card:hover{background:var(--over)}a.card:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .face{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 17px/1 system-ui,sans-serif}.bluesky i.face{background:#0069cc;color:#fff}
-.main{flex:1;min-width:0}.head{display:flex;align-items:center;gap:4px;color:var(--mute);white-space:nowrap}.head b,.at{overflow:hidden;text-overflow:ellipsis}.head b{color:var(--ink);flex:0 1 auto}.at{flex:0 4 auto;min-width:3ch}time{flex:none}
+.main{flex:1;min-width:0}.head{display:flex;align-items:center;gap:4px;color:var(--mute);white-space:nowrap}.head b,.at{overflow:hidden;text-overflow:ellipsis}.head b{color:var(--ink);flex:0 1 auto}.at{flex:0 1000 auto;min-width:2ch}time{flex:none}
 svg{flex:none;fill:currentColor}.check{width:18px;height:18px;color:#1d9bf0}.mark{width:18px;height:18px;margin-left:auto;color:var(--ink)}.bluesky .mark{color:#0085ff}
 .text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.text span{color:var(--link)}
 .counts{display:flex;gap:16px;max-width:425px;margin-top:12px;color:var(--mute);font-size:13px;line-height:19px}.n{display:flex;flex:1;align-items:center;gap:6px}.n svg{width:18.75px;height:18.75px}
+.card p{margin:0}.hackernews{display:block;padding:0;overflow:hidden;border-radius:4px;--bg:light-dark(#f6f6ef,#1d1d1b);--ink:light-dark(#000,#e0e0d8);--mute:light-dark(#6b6b6b,#a3a39a);--over:var(--bg);font:14px/20px Verdana,Geneva,sans-serif}
+.bar{display:flex;align-items:center;gap:6px;padding:3px 6px;background:#f60;color:#000;font-size:13px}.bar svg{width:18px;height:18px;border:1px solid #fff}.item{padding:10px 12px 12px;overflow-wrap:anywhere}.title i{font-style:normal;color:var(--mute);font-size:11px}.title small,.sub{color:var(--mute);font-size:11px}.sub b{font-weight:400}.sub time{white-space:nowrap}.card .item .text{margin-top:10px;font-size:13px}
+.reddit{display:block;padding:14px 16px}.reddit .head{gap:8px;white-space:normal}.reddit .face{width:32px;height:32px;color:#ff4500;background:#fff}.who{min-width:0;font-size:12px;line-height:16px;overflow-wrap:anywhere}.who b,.who span{display:block}.card.reddit .title{margin:10px 0;font-size:18px;line-height:24px;font-weight:600;overflow-wrap:anywhere}.more{color:var(--link);font-size:13px;font-weight:600}
 </style></head><body>${card}</body></html>`;
 }

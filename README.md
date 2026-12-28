@@ -25,7 +25,7 @@ Remote MCP server, Streamable HTTP, no authentication: `https://link-preview.fli
 JSON API: `GET /api/check?url=example.com` (add `&fresh=1` to skip the cache).
 Every call and answer: `/openapi.json` (`public/openapi.json`). Everybody together may start 5,000 new checks a day.
 
-A post on X or Bluesky as facts: `GET /api/post?url=https://x.com/jack/status/20`. Add `&format=card` for a small page to
+A post on X, Bluesky, Hacker News or Reddit as facts: `GET /api/post?url=https://x.com/jack/status/20`. Add `&format=card` for a small page to
 put in an iframe ([why](docs/adr/0001-a-post-becomes-a-card.md)).
 
 `GET /api/count` answers `{"made": N}`: the number of MCP tool calls so far, read by GEL's endowment check.
@@ -76,8 +76,8 @@ and `unknown`, not a pass or a fail.
 
 The web page does not load the checked site's image until you click, so checking a link does not send your browser to
 that site. The Content-Security-Policy allows `https:` images only for that click; the image is loaded with no
-referrer. For a post, this service asks X or
-Bluesky itself; the card loads nothing, so its reader's browser asks them nothing. MCP tool calls are counted: a tool name and a total, nothing about the call, kept in a Durable Object.
+referrer. For a post, this service asks the
+network itself; the card loads nothing, so its reader's browser asks it nothing. MCP tool calls are counted: a tool name and a total, nothing about the call, kept in a Durable Object.
 Cached reports, rate limit counts, that count and logs are described in full at
 https://link-preview.flisk.si/privacy (`public/privacy.html`; change it when the code changes what it keeps or sends).
 
