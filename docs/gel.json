@@ -6,10 +6,14 @@
     "url": "https://link-preview.flisk.si/mcp"
   },
   "guards": {
-    "endowment": "report"
+    "endowment": "report",
+    "mcp-server": "block"
   },
   "endowment": {
     "unit": "MCP tool calls",
     "count": "https://link-preview.flisk.si/api/count"
-  }
+  },
+  "enforce": [
+    "mcp-server"
+  ]
 }
