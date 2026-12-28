@@ -2,6 +2,7 @@
 // which Cloudflare serves without running (or counting) the Worker.
 import { clientIp } from "./guard";
 import { handleMcp, isModern, type McpServer, versionError } from "./mcp";
+import { notFoundPage } from "./not-found";
 
 const MAX_BODY = 16_384;
 
@@ -102,5 +103,8 @@ export async function route(
 			return json({ error: "Use GET" }, 405, { allow: "GET" });
 		return api(url, ip);
 	}
+	// An API address gets JSON; a person who followed a wrong link gets a page with a way back.
+	if ((request.method === "GET" || request.method === "HEAD") && !url.pathname.startsWith("/api/"))
+		return notFoundPage(request.method);
 	return json({ error: "Not found" }, 404);
 }
