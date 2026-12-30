@@ -1,3 +1,4 @@
+// gel:no-site-chrome the card is shown in a frame and loads nothing
 // One public post from X, Bluesky, Hacker News or Reddit, as facts and as a card (docs/adr/0001). Each is read from an address
 // the network publishes for this, without a key: oEmbed, Bluesky's public API and Hacker News' API. Of oEmbed only the text is
 // read: their HTML and scripts never reach a visitor.
